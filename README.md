@@ -1,4 +1,4 @@
-# Song Voice Swap
+# SingCover
 
 Upload a song, remove its instrumental, and re-sing the vocal in a saved voice of your choice — keeping the original performance: timing, melody, pitch contour, phrasing, dynamics and emotion. The output is vocals only, with optional natural ambience underneath.
 
@@ -23,7 +23,7 @@ re-invented. The target voice contributes timbre only.
 
 ## Website studio
 
-**https://rdxsiam717-bot.github.io/song-voice-swap/** — a multipage control
+**https://rdxsiam717-bot.github.io/SingCover/** — a multipage control
 studio (Studio, Convert, Voices, Runs, Settings), fully responsive from
 phone to desktop, with live run tracking. Connect a fine-grained GitHub
 token in its Settings page (stored only in your browser) to run everything
@@ -41,6 +41,18 @@ Every voice save and every conversion asks which mode to use:
   passphrase. Available only once the `VOICE_PASSPHRASE` secret exists —
   the website disables the option until it detects the secret, and the
   workflows refuse encrypted runs without it, with setup instructions.
+
+## Mic studio — clone your voice with no files
+
+Open the website's **Voices** page and choose **Record with mic**. SingCover
+guides you through twelve lines — speech in several emotions, then sung
+lines at different pitches. Each session is cleaned, added to your voice's
+training dataset, and turned into an instant clone. Sessions accumulate
+toward ten minutes of training data; the **Train RVC** button then trains a
+premium model in the repo (CPU training is slow and resumes across runs;
+the Kaggle/Colab notebook remains the fast GPU route). In encrypted mode
+the browser seals your recording with your passphrase before upload, using
+the same AES-256 format the repo decrypts.
 
 ## Quick start (GitHub Actions)
 
