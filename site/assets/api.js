@@ -177,11 +177,24 @@ function initReveals() {
 function initHeroWave(canvasId) {
   const c = document.getElementById(canvasId); if (!c) return;
   const ctx = c.getContext("2d"); let t = 0;
-  function size() { const r = c.getBoundingClientRect(); c.width = r.width * devicePixelRatio; c.height = r.height * devicePixelRatio; }
+  const dpr = Math.min(1.5, devicePixelRatio || 1);
+  function size() { const r = c.getBoundingClientRect(); c.width = r.width * dpr; c.height = r.height * dpr; }
   size(); addEventListener("resize", size);
+  let visible = true;
+  new IntersectionObserver(es => es.forEach(e => visible = e.isIntersecting)).observe(c);
   (function frame() {
+    requestAnimationFrame(frame);
+    if (!visible || document.hidden) return;
     t += .016; const W = c.width, H = c.height; ctx.clearRect(0, 0, W, H);
-    const bars = 72, bw = W / bars;
+    // drifting gold sparkles
+    for (let i = 0; i < 42; i++) {
+      const sx = ((i * 137.5 + t * (6 + i % 5)) % (W + 40)) - 20;
+      const sy = H * (0.5 + 0.42 * Math.sin(i * 2.3 + t * .7)) + Math.sin(t * 2 + i) * 4;
+      const tw = .25 + .55 * Math.abs(Math.sin(t * 1.6 + i * 1.7));
+      ctx.fillStyle = i % 5 === 0 ? `rgba(177,140,255,${tw})` : `rgba(246,212,126,${tw})`;
+      ctx.beginPath(); ctx.arc(sx, sy, (i % 3) + 1, 0, 7); ctx.fill();
+    }
+    const bars = 56, bw = W / bars;
     for (let i = 0; i < bars; i++) {
       const x = i / bars;
       const env = Math.sin(x * Math.PI) ** 1.4;
@@ -194,7 +207,6 @@ function initHeroWave(canvasId) {
       if (ctx.roundRect) ctx.roundRect(bx, by, w, h, w / 2); else ctx.rect(bx, by, w, h);
       ctx.fill();
     }
-    requestAnimationFrame(frame);
   })();
 }
 
@@ -288,3 +300,177 @@ function watchLatestRun(elId, workflowFile) {
   };
   tick();
 }
+
+/* ---------- Token connection (inline, no dead ends) ---------- */
+async function testConnection() {
+  const checks = [];
+  try { const me = await gh("/user"); checks.push({ ok: true, label: "Signed in as " + me.login }); }
+  catch (e) { checks.push({ ok: false, label: "Token rejected: " + e.message }); return checks; }
+  try { await gh(repoPath("")); checks.push({ ok: true, label: "Repository access" }); }
+  catch (e) { checks.push({ ok: false, label: "Repository access failed: " + e.message }); }
+  try { await gh(repoPath("/actions/workflows")); checks.push({ ok: true, label: "Actions access" }); }
+  catch (e) { checks.push({ ok: false, label: "Actions access failed (needs Actions read/write): " + e.message }); }
+  try { const names = await getSecretNames(); checks.push({ ok: true, label: names.includes("VOICE_PASSPHRASE") ? "Encrypted mode unlocked" : "Secret check works (encrypted still locked)" }); }
+  catch (e) { checks.push({ ok: false, label: "Secret check unavailable (add Secrets read-only to unlock detection)" }); }
+  return checks;
+}
+function ensureToken() {
+  if (token()) return Promise.resolve(true);
+  return new Promise(resolve => {
+    let back = document.getElementById("token-modal");
+    if (!back) {
+      back = document.createElement("div"); back.id = "token-modal"; back.className = "modal-back";
+      back.innerHTML = `<div class="modal">
+        <h2>Connect your studio key</h2>
+        <p>Saving voices and starting conversions needs your GitHub token. It stays in this browser only.</p>
+        <label class="f">Fine-grained token</label>
+        <input type="password" id="tm-input" placeholder="github_pat_…">
+        <p class="hint">Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Repository: only SingCover. Permissions: Actions read/write, Contents read/write, Secrets read-only.</p>
+        <div id="tm-result" style="margin-top:10px;font-size:.9rem"></div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn" id="tm-save">Connect</button>
+          <button class="btn ghost" id="tm-cancel">Not now</button>
+        </div>
+        <div style="margin-top:10px"><a class="btn small ghost" href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener">Create a token on GitHub</a></div>
+      </div>`;
+      document.body.appendChild(back);
+    }
+    back.classList.add("show");
+    const done = v => { back.classList.remove("show"); resolve(v); };
+    back.querySelector("#tm-cancel").onclick = () => done(false);
+    back.querySelector("#tm-save").onclick = async () => {
+      const v = back.querySelector("#tm-input").value.trim();
+      const out = back.querySelector("#tm-result");
+      if (!v) { out.innerHTML = '<span class="pill red">Paste a token first</span>'; return; }
+      setToken(v); out.innerHTML = '<span class="pill amber"><span class="spin"></span>Testing…</span>';
+      const checks = await testConnection();
+      out.innerHTML = checks.map(c => `<div style="margin-top:4px">${c.ok ? "✓" : "✗"} ${c.label}</div>`).join("");
+      if (checks[0].ok) { paintConn(); refreshModeAvailability(); toast("Studio connected.", "ok"); setTimeout(() => done(true), 900); }
+      else setToken("");
+    };
+  });
+}
+
+/* ---------- Mic session persistence (IndexedDB) ---------- */
+function idbOpen() {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open("singcover", 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore("mic", { keyPath: "id" });
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error);
+  });
+}
+async function idbSaveSession(data) {
+  try { const db = await idbOpen(); const tx = db.transaction("mic", "readwrite"); tx.objectStore("mic").put({ id: "session", ...data }); } catch (e) { /* persistence is best-effort */ }
+}
+async function idbLoadSession() {
+  try { const db = await idbOpen(); return await new Promise(res => { const rq = db.transaction("mic").objectStore("mic").get("session"); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); }); }
+  catch (e) { return null; }
+}
+async function idbClearSession() {
+  try { const db = await idbOpen(); db.transaction("mic", "readwrite").objectStore("mic").delete("session"); } catch (e) {}
+}
+
+/* ---------- VFX engine ---------- */
+function initFx() {
+  const fine = matchMedia("(hover:hover) and (pointer:fine)").matches;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Scroll progress
+  const bar = document.createElement("div"); bar.id = "scroll-progress"; document.body.appendChild(bar);
+  let ticking = false;
+  addEventListener("scroll", () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      const h = document.documentElement;
+      const p = h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight);
+      bar.style.transform = `scaleX(${p})`; ticking = false;
+    });
+  }, { passive: true });
+  // Aurora backdrop
+  const aur = document.createElement("div"); aur.className = "aurora"; aur.innerHTML = "<i></i><i></i><i></i>";
+  document.body.appendChild(aur);
+  // Wave dividers after chapters
+  document.querySelectorAll(".chapter").forEach(ch => {
+    const d = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    d.setAttribute("class", "wave-divider"); d.setAttribute("viewBox", "0 0 1200 26"); d.setAttribute("preserveAspectRatio", "none");
+    d.innerHTML = '<defs><linearGradient id="wg" x1="0" x2="1"><stop offset="0" stop-color="#e3aa3e"/><stop offset=".55" stop-color="#ff9d7a"/><stop offset="1" stop-color="#b18cff"/></linearGradient></defs><path d="M0 13 Q 75 2 150 13 T 300 13 T 450 13 T 600 13 T 750 13 T 900 13 T 1050 13 T 1200 13" fill="none" stroke="url(#wg)" stroke-width="2"/>';
+    ch.after(d);
+  });
+  // Counters
+  const cio = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return; cio.unobserve(e.target);
+    const end = parseInt(e.target.textContent, 10); if (isNaN(end)) return;
+    const t0 = performance.now(), dur = 900;
+    (function step(t) { const p = Math.min(1, (t - t0) / dur); e.target.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); })(t0);
+  }), { threshold: .5 });
+  document.querySelectorAll(".stat-num").forEach(el => cio.observe(el));
+  if (!fine || reduced) return;
+  // Cursor glow (transform only)
+  const glow = document.createElement("div"); glow.id = "cursor-glow"; document.body.appendChild(glow);
+  let gx = innerWidth / 2, gy = innerHeight / 3, tx = gx, ty = gy;
+  addEventListener("pointermove", e => { tx = e.clientX; ty = e.clientY; }, { passive: true });
+  (function follow() { gx += (tx - gx) * .08; gy += (ty - gy) * .08; glow.style.transform = `translate(${gx - 210}px,${gy - 210}px)`; requestAnimationFrame(follow); })();
+  // Card tilt + glare
+  document.querySelectorAll(".card").forEach(card => {
+    let raf = null;
+    card.addEventListener("pointermove", e => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = null;
+        const r = card.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+        card.style.setProperty("--mx", px * 100 + "%"); card.style.setProperty("--my", py * 100 + "%");
+        card.style.transform = `perspective(900px) rotateX(${(0.5 - py) * 5}deg) rotateY(${(px - 0.5) * 5}deg) translateY(-3px)`;
+      });
+    });
+    card.addEventListener("pointerleave", () => { card.style.transform = ""; });
+  });
+}
+document.addEventListener("DOMContentLoaded", () => { try { initFx(); } catch (e) {} });
+
+/* Expose shared helpers across classic scripts */
+Object.assign(window, { REPO, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx });
+
+/* ---------- Custom dropdowns ---------- */
+function initSelects() {
+  document.querySelectorAll("select:not(.dd-native)").forEach(sel => {
+    sel.classList.add("dd-native");
+    const wrap = document.createElement("div"); wrap.className = "dd";
+    sel.parentNode.insertBefore(wrap, sel);
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "dd-btn";
+    btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+    btn.innerHTML = '<span class="dd-val"></span><svg class="chev" width="14" height="9" viewBox="0 0 14 9"><path d="M1 1l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    const list = document.createElement("div"); list.className = "dd-list"; list.setAttribute("role", "listbox");
+    wrap.appendChild(btn); wrap.appendChild(list);
+    sel.style.display = "none"; wrap.appendChild(sel);
+    let focusIdx = -1;
+    const opts = () => [...sel.options];
+    function paint() {
+      const cur = sel.options[sel.selectedIndex];
+      btn.querySelector(".dd-val").textContent = cur ? cur.textContent : "Select";
+      list.innerHTML = opts().map((o, i) =>
+        `<button type="button" role="option" class="dd-opt ${i === sel.selectedIndex ? "sel" : ""} ${i === focusIdx ? "focus" : ""}" data-i="${i}" ${o.disabled ? "disabled" : ""}>${o.textContent}</button>`).join("");
+      list.querySelectorAll(".dd-opt").forEach(b => b.addEventListener("click", () => pick(+b.dataset.i)));
+    }
+    function pick(i) {
+      if (sel.options[i] && sel.options[i].disabled) return;
+      sel.selectedIndex = i; paint(); close();
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    function open() { document.querySelectorAll(".dd.open").forEach(d => d !== wrap && d.classList.remove("open")); wrap.classList.add("open"); btn.setAttribute("aria-expanded", "true"); focusIdx = sel.selectedIndex; paint(); }
+    function close() { wrap.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); }
+    btn.addEventListener("click", () => wrap.classList.contains("open") ? close() : open());
+    btn.addEventListener("keydown", e => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault(); if (!wrap.classList.contains("open")) open();
+        focusIdx = Math.max(0, Math.min(opts().length - 1, focusIdx + (e.key === "ArrowDown" ? 1 : -1))); paint();
+      } else if (e.key === "Enter" && wrap.classList.contains("open")) { e.preventDefault(); pick(focusIdx); }
+      else if (e.key === "Escape") close();
+    });
+    document.addEventListener("click", e => { if (!wrap.contains(e.target)) close(); });
+    new MutationObserver(paint).observe(sel, { childList: true });
+    sel.addEventListener("change", paint);
+    paint();
+  });
+}
+document.addEventListener("DOMContentLoaded", () => { try { initSelects(); } catch (e) {} });
+window.initSelects = initSelects;
