@@ -51,8 +51,8 @@
 
     <div class="mic-stage">
       <div class="prompt-kicker" id="prompt-kicker">Line 1 of 12 · Speak</div>
-      <div class="prompt-text" id="prompt-text"></div>
-      <div class="prompt-dir" id="prompt-dir"></div>
+      <div class="prompt-text" id="prompt-text">The quick brown fox jumps over the lazy dog, again and again.</div>
+      <div class="prompt-dir" id="prompt-dir">Clear and natural, like talking to a friend.</div>
       <canvas id="mic-wave"></canvas>
       <div class="mic-controls">
         <span class="rec-dot" id="rec-dot"></span>
@@ -83,7 +83,7 @@
       <label class="f">Sample URL (preferred)</label>
       <input type="url" id="v-url" placeholder="https://…/voice.wav">
       <label class="f">Or upload a file</label>
-      <div class="drop" id="v-drop">Drop a voice sample here or <b>browse</b><input type="file" id="v-file" accept="audio/*"></div>
+      <div class="drop" id="v-drop"><span id="v-drop-label">Drop a voice sample here or <b>browse</b></span><input type="file" id="v-file" accept="audio/*"></div>
       <p class="hint">Uploaded files land in inputs/voices/ of the public repo. Prefer a URL for private material.</p>
       <label class="f">Storage mode</label>
       <div class="mode-toggle" id="v-mode">
@@ -115,10 +115,10 @@
 <script src="assets/api.js"></script>
 <script>
 initReveals();
-const micMode = bindModeToggle("mic-mode"), vMode = bindModeToggle("v-mode");
+initModeToggle("mic-mode"); initModeToggle("v-mode");
 refreshModeAvailability();
 document.getElementById("mic-mode").addEventListener("click", () => {
-  document.getElementById("mic-pass-wrap").style.display = micMode.get() === "encrypted" ? "block" : "none";
+  document.getElementById("mic-pass-wrap").style.display = modeValue("mic-mode") === "encrypted" ? "block" : "none";
 });
 const tabMic = document.getElementById("tab-mic"), tabUp = document.getElementById("tab-upload");
 tabMic.onclick = () => { tabMic.classList.add("sel"); tabUp.classList.remove("sel"); document.getElementById("panel-mic").style.display = ""; document.getElementById("panel-upload").style.display = "none"; };
@@ -170,11 +170,12 @@ function drawWave() {
     const g = wctx.createLinearGradient(0, H / 2 - h / 2, 0, H / 2 + h / 2);
     g.addColorStop(0, "#f7e08b"); g.addColorStop(1, "#8a5a12"); wctx.fillStyle = g;
     const w = Math.max(2, bw * .5);
-    wctx.beginPath(); wctx.roundRect(i * bw + (bw - w) / 2, H / 2 - h / 2, w, h, w / 2); wctx.fill();
+    wctx.beginPath();
+    if (wctx.roundRect) wctx.roundRect(i * bw + (bw - w) / 2, H / 2 - h / 2, w, h, w / 2); else wctx.rect(i * bw + (bw - w) / 2, H / 2 - h / 2, w, h);
+    wctx.fill();
   }
   rafId = requestAnimationFrame(drawWave);
 }
-drawWave();
 
 async function toggleRec() {
   const btn = document.getElementById("btn-rec");
@@ -209,6 +210,7 @@ document.getElementById("btn-rec").onclick = toggleRec;
 document.getElementById("btn-prev").onclick = () => { cur = Math.max(0, cur - 1); paintPrompt(); };
 document.getElementById("btn-next").onclick = () => { cur = Math.min(PROMPTS.length - 1, cur + 1); paintPrompt(); };
 paintPrompt();
+try { drawWave(); } catch (e) { /* waveform is decoration; controls already live */ }
 
 document.getElementById("btn-save-voice").onclick = async () => {
   const name = document.getElementById("mic-name").value.trim();
@@ -223,14 +225,14 @@ document.getElementById("btn-save-voice").onclick = async () => {
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
     let path, payload = wav;
-    if (micMode.get() === "encrypted") {
+    if (modeValue("mic-mode") === "encrypted") {
       const pass = document.getElementById("mic-pass").value;
       if (!pass) throw new Error("Enter your passphrase so the recording can be sealed in your browser.");
       payload = await encryptOpenSSL(wav, pass);
       path = `inputs/voices/${slug}-mic-${stamp}.wav.enc`;
     } else path = `inputs/voices/${slug}-mic-${stamp}.wav`;
     await uploadBytesToRepo(path, payload, `Mic session: ${name}`);
-    await dispatch("add-voice.yml", { voice_name: name, sample_path: path, storage_mode: micMode.get(), consent: "yes" });
+    await dispatch("add-voice.yml", { voice_name: name, sample_path: path, storage_mode: modeValue("mic-mode"), consent: "yes" });
     toast("Session sent. Your clone is building in the studio.", "ok");
     watchLatestRun("mic-watch", "add-voice.yml");
     recordings = new Array(PROMPTS.length).fill(null); durations = new Array(PROMPTS.length).fill(0); cur = 0; paintPrompt();
@@ -239,8 +241,7 @@ document.getElementById("btn-save-voice").onclick = async () => {
 };
 
 /* ---------- Upload tab ---------- */
-let vFile = null;
-bindDrop("v-drop", "v-file", f => { vFile = f; });
+initDrop("v-drop", "v-file", "v-drop-label");
 document.getElementById("v-add").onclick = async () => {
   const name = document.getElementById("v-name").value.trim();
   if (!name) return toast("Name the voice first.", "err");
@@ -249,8 +250,9 @@ document.getElementById("v-add").onclick = async () => {
   const btn = document.getElementById("v-add"); btn.disabled = true;
   try {
     let path = "";
+    const vFile = document.getElementById("v-file").files[0];
     if (vFile) { path = `inputs/voices/${vFile.name}`; await uploadFileToRepo(path, vFile, `Voice sample: ${name}`); }
-    await dispatch("add-voice.yml", { voice_name: name, sample_url: document.getElementById("v-url").value.trim(), sample_path: path, storage_mode: vMode.get(), consent: "yes" });
+    await dispatch("add-voice.yml", { voice_name: name, sample_url: document.getElementById("v-url").value.trim(), sample_path: path, storage_mode: modeValue("v-mode"), consent: "yes" });
     toast("Voice save started.", "ok"); watchLatestRun("v-watch", "add-voice.yml");
   } catch (e) { toast(e.message, "err"); }
   btn.disabled = false;
