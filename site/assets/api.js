@@ -190,7 +190,9 @@ function initHeroWave(canvasId) {
       g.addColorStop(0, "#f7e08b"); g.addColorStop(.5, "#d9a441"); g.addColorStop(1, "#8a5a12");
       ctx.fillStyle = g;
       const w = Math.max(2, bw * .52), bx = i * bw + (bw - w) / 2, by = H / 2 - h / 2;
-      ctx.beginPath(); ctx.roundRect(bx, by, w, h, w / 2); ctx.fill();
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, by, w, h, w / 2); else ctx.rect(bx, by, w, h);
+      ctx.fill();
     }
     requestAnimationFrame(frame);
   })();
@@ -250,4 +252,39 @@ async function mergeRecordings(blobs, targetRate = 44100, gapSec = .45) {
   const merged = new Float32Array(total); let o = 0;
   parts.forEach((p, i) => { merged.set(p, o); o += p.length; if (i < parts.length - 1) { merged.set(gap, o); o += gap.length; } });
   return encodeWav(merged, targetRate);
+}
+
+/* ---------- Run rows + live watcher ---------- */
+function runRow(run) {
+  const title = run.display_title || run.name || "Run";
+  const when = run.status === "completed" ? ago(run.updated_at) : elapsed(run);
+  return `<div class="run-row">
+    <div class="run-main"><div class="run-title">${title}</div>
+    <div class="run-meta">${run.name || ""} · #${run.run_number} · ${when}</div></div>
+    ${runPill(run)}
+    <a class="btn small ghost" href="${run.html_url}" target="_blank" rel="noopener">Open</a>
+  </div>`;
+}
+function watchLatestRun(elId, workflowFile) {
+  const el = document.getElementById(elId); if (!el) return;
+  el.innerHTML = `<div class="skel"></div>`;
+  let tries = 0;
+  const tick = async () => {
+    try {
+      const runs = await getRuns(10);
+      const run = runs.find(r => (r.path || "").includes(workflowFile)) || runs[0];
+      if (!run) { el.innerHTML = `<div class="empty">Waiting for the run to appear…</div>`; }
+      else {
+        let extra = "";
+        if (run.status === "completed" && run.conclusion === "success") {
+          const arts = await getRunArtifacts(run.id).catch(() => []);
+          extra = arts.map(a => `<button class="btn small" style="margin-top:8px" onclick="downloadArtifact(${a.id},'${a.name.replace(/'/g, "")}')">Download ${a.name}</button>`).join(" ");
+        }
+        el.innerHTML = runRow(run) + extra;
+        if (run.status === "completed") return;
+      }
+    } catch (e) { el.innerHTML = `<div class="empty">${e.message}</div>`; }
+    if (++tries < 90) setTimeout(tick, 8000);
+  };
+  tick();
 }
