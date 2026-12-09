@@ -1,2 +1,5 @@
 voices/**/*.enc filter=lfs diff=lfs merge=lfs -text
+voices/**/*.wav filter=lfs diff=lfs merge=lfs -text
+voices/**/*.pth filter=lfs diff=lfs merge=lfs -text
+voices/**/*.index filter=lfs diff=lfs merge=lfs -text
 ambience/custom/** filter=lfs diff=lfs merge=lfs -text

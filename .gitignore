@@ -4,7 +4,8 @@ outputs/*
 __pycache__/
 *.pyc
 .cache/
-# Public repo: personal media is never committed in plain form
+# Local guard against accidental media commits.
+# The Add Voice workflow force-adds voices/ on purpose (open or encrypted).
 inputs/songs/*
 !inputs/songs/.gitkeep
 inputs/voices/*

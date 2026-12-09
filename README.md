@@ -21,22 +21,35 @@ Voice **conversion** (not text-to-speech) is the key choice: the source singer's
 performance drives the result, so emotion and timing are inherited rather than
 re-invented. The target voice contributes timbre only.
 
+## Website studio
+
+**https://rdxsiam717-bot.github.io/song-voice-swap/** — a multipage control
+studio (Studio, Convert, Voices, Runs, Settings), fully responsive from
+phone to desktop, with live run tracking. Connect a fine-grained GitHub
+token in its Settings page (stored only in your browser) to run everything
+from the site. The site is a control layer only; everything also works
+directly in GitHub Actions.
+
+## Open or encrypted — chosen per upload
+
+Every voice save and every conversion asks which mode to use:
+
+- **Open (default):** voices stored plainly, results delivered as ready
+  MP3/WAV. Zero setup. On this public repo, open material is visible to
+  anyone.
+- **Encrypted:** voices and results sealed with AES-256 behind your
+  passphrase. Available only once the `VOICE_PASSPHRASE` secret exists —
+  the website disables the option until it detects the secret, and the
+  workflows refuse encrypted runs without it, with setup instructions.
+
 ## Quick start (GitHub Actions)
 
-This repository is **public** (unlimited free Actions minutes), so it is built
-public-safe: voices are stored **AES-256 encrypted**, songs are never
-committed, and converted results are delivered as encrypted artifacts.
-
-0. **One-time setup:** Settings → Secrets and variables → Actions → New
-   repository secret → name `VOICE_PASSPHRASE`, value a strong passphrase
-   only you know. Keep your own copy: without it, saved voices cannot be
-   decrypted.
 1. **Add a voice** — Actions → *Add voice* → name + sample URL (preferred) or
-   a path under `inputs/voices/`. The voice is saved permanently, encrypted,
-   under `voices/<name>/` until you remove it.
+   a path under `inputs/voices/`, storage mode open or encrypted. The voice
+   is saved permanently under `voices/<name>/` until you remove it.
 2. **Convert a song** — Actions → *Convert song* → song URL (preferred) or
-   path, voice name, optional ambience. Download the `.enc` result from the
-   run's artifacts and decrypt it:
+   path, voice name, output mode, optional ambience. Download the result
+   from the run's artifacts. Encrypted results open with:
    `VOICE_PASSPHRASE=... python src/voice_vault.py decrypt <file>.mp3.enc`
 3. **Remove or rename a voice** — Actions → *Manage voices*.
 
@@ -46,10 +59,11 @@ Each voice lives in `voices/<slug>/`:
 
 ```
 voices/my-voice/
-  profile.json          name, engine, consent note, created date
-  reference.wav.enc     best clean 20 s reference, AES-256 encrypted
-  rvc/model.pth.enc     trained RVC model, encrypted (optional)
-  rvc/added.index.enc   RVC retrieval index, encrypted
+  profile.json          name, engine, consent note, created date, mode
+  reference.wav         best clean 20 s reference (open mode)
+  reference.wav.enc     same, AES-256 encrypted (encrypted mode)
+  rvc/model.pth(.enc)   trained RVC model (optional)
+  rvc/added.index(.enc) RVC retrieval index
 ```
 
 - **Seed-VC (default):** no training. Works from 10–30 s of clean voice.
