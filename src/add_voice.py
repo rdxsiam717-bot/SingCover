@@ -1,92 +1,130 @@
 #!/usr/bin/env python3
-"""Register a voice permanently under voices/<slug>/.
+"""Register or extend a voice permanently under voices/<slug>/.
 
-Cleans the sample, extracts the single best continuous reference window
-(highest voiced energy, lowest noise) for Seed-VC, and writes profile.json.
-The voice stays until Manage Voices removes or renames it.
+Every sample (uploaded file or mic-studio session) is cleaned and appended
+to the voice's training dataset at voices/<slug>/dataset/. The Seed-VC
+reference is re-extracted from the full dataset each time, so the instant
+clone improves with every session, and the accumulated dataset feeds the
+Train RVC workflow for a premium trained model.
+
+Storage mode: open by default; --encrypt seals reference and dataset
+sessions with AES-256 (needs VOICE_PASSPHRASE). A sample that arrives
+already encrypted (.enc, e.g. sealed in the browser by the mic studio)
+is decrypted inside the runner only.
 """
 import argparse, json, os, subprocess, sys
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 def slugify(name):
     return "".join(c if c.isalnum() else "-" for c in name.strip().lower()).strip("-")
 
 
+def clean(src, dst):
+    subprocess.run(["ffmpeg", "-y", "-i", str(src),
+                    "-af", "highpass=f=70,loudnorm=I=-18:TP=-2:LRA=11",
+                    "-ar", "44100", "-ac", "1", str(dst)], check=True,
+                   capture_output=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", required=True)
-    ap.add_argument("--sample", required=True, help="voice sample audio file")
+    ap.add_argument("--sample", required=True, help="voice sample audio file (.enc accepted)")
     ap.add_argument("--consent", required=True,
                     help="must be 'yes': you own this voice or have permission")
     ap.add_argument("--notes", default="")
     ap.add_argument("--encrypt", action="store_true",
-                    help="store the voice AES-256 encrypted (needs VOICE_PASSPHRASE). "
-                         "Default is open storage.")
+                    help="store AES-256 encrypted (needs VOICE_PASSPHRASE). Default: open.")
     args = ap.parse_args()
     if args.consent.lower() != "yes":
         sys.exit("Consent confirmation required: only add voices you own or may use.")
 
     slug = slugify(args.name)
     vdir = ROOT / "voices" / slug
-    vdir.mkdir(parents=True, exist_ok=True)
+    dataset = vdir / "dataset"
+    dataset.mkdir(parents=True, exist_ok=True)
 
-    # Clean + normalise the sample
-    cleaned = vdir / "_cleaned.wav"
-    subprocess.run(["ffmpeg", "-y", "-i", args.sample,
-                    "-af", "highpass=f=70,loudnorm=I=-18:TP=-2:LRA=11",
-                    "-ar", "44100", "-ac", "1", str(cleaned)], check=True)
+    existing = {}
+    if (vdir / "profile.json").exists():
+        existing = json.loads((vdir / "profile.json").read_text())
+        if bool(existing.get("encrypted")) != bool(args.encrypt):
+            sys.exit("This voice already exists with a different storage mode. "
+                     "Remove it first (Manage voices) to change modes.")
 
-    # Pick the best 20 s window: most voiced energy, steadiest level
+    if args.encrypt and not os.environ.get("VOICE_PASSPHRASE"):
+        sys.exit("Encrypted storage needs the VOICE_PASSPHRASE secret. "
+                 "Set it in Settings -> Secrets and variables -> Actions, "
+                 "or choose open storage.")
+
+    from voice_vault import encrypt_file, decrypt_file
+
+    # Accept a browser-sealed sample: decrypt inside the runner only.
+    sample = Path(args.sample)
+    tmp_dec = None
+    if sample.suffix == ".enc":
+        if not os.environ.get("VOICE_PASSPHRASE"):
+            sys.exit("Sample is encrypted but VOICE_PASSPHRASE is not set.")
+        tmp_dec = decrypt_file(sample)
+        sample = tmp_dec
+
+    # Clean the new session and append it to the dataset.
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    session = dataset / f"session-{stamp}.wav"
+    clean(sample, session)
+    if tmp_dec:
+        tmp_dec.unlink(missing_ok=True)
+
+    # Build the reference from the whole dataset (all sessions).
     import librosa, numpy as np, soundfile as sf
-    y, sr = librosa.load(str(cleaned), sr=44100, mono=True)
-    win = 20 * sr
-    if len(y) <= win:
-        ref = y
+    parts, total_sec = [], 0.0
+    for f in sorted(dataset.glob("session-*.wav")) + sorted(dataset.glob("session-*.wav.enc")):
+        src = decrypt_file(f) if f.suffix == ".enc" else f
+        y, sr = librosa.load(str(src), sr=44100, mono=True)
+        if f.suffix == ".enc":
+            src.unlink(missing_ok=True)
+        parts.append(y); total_sec += len(y) / sr
+    full = np.concatenate(parts) if parts else np.zeros(0)
+    win = 20 * 44100
+    if len(full) <= win:
+        ref = full
     else:
-        hop = sr
-        scores = []
-        for start in range(0, len(y) - win, hop):
-            seg = y[start:start + win]
+        hop = 44100; scores = []
+        for start in range(0, len(full) - win, hop):
+            seg = full[start:start + win]
             voiced = float((np.abs(seg) > 0.02).mean())
             steadiness = 1.0 / (1.0 + float(np.std(np.abs(seg))))
             scores.append(voiced * steadiness)
         best = int(np.argmax(scores)) * hop
-        ref = y[best:best + win]
-    sf.write(str(vdir / "reference.wav"), ref, sr)
-    cleaned.unlink(missing_ok=True)
+        ref = full[best:best + win]
+    sf.write(str(vdir / "reference.wav"), ref, 44100)
 
-    # Storage mode: open by default; encrypted only when requested.
-    encrypted = False
+    # Seal dataset session + reference when encrypted.
     if args.encrypt:
-        if not os.environ.get("VOICE_PASSPHRASE"):
-            sys.exit("Encrypted storage needs the VOICE_PASSPHRASE secret. "
-                     "Set it in Settings -> Secrets and variables -> Actions, "
-                     "or choose open storage.")
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from voice_vault import encrypt_file
-        encrypt_file(vdir / "reference.wav")
-        (vdir / "reference.wav").unlink()
-        encrypted = True
+        encrypt_file(session); session.unlink()
+        encrypt_file(vdir / "reference.wav"); (vdir / "reference.wav").unlink()
 
+    sessions = len(list(dataset.glob("session-*")))
     profile = {
         "name": args.name, "slug": slug, "engine": "seedvc",
-        "created": str(date.today()), "consent": "owner-confirmed",
-        "notes": args.notes, "reference_seconds": round(len(ref) / sr, 1),
-        "encrypted": encrypted,
+        "created": existing.get("created", str(date.today())),
+        "updated": str(date.today()), "consent": "owner-confirmed",
+        "notes": args.notes or existing.get("notes", ""),
+        "reference_seconds": round(len(ref) / 44100, 1),
+        "dataset_seconds": round(total_sec, 1), "sessions": sessions,
+        "encrypted": bool(args.encrypt),
         "rvc_trained": (vdir / "rvc" / "model.pth").exists() or (vdir / "rvc" / "model.pth.enc").exists(),
     }
     (vdir / "profile.json").write_text(json.dumps(profile, indent=2))
 
-    # Refresh the voice index
-    index = []
-    for p in sorted((ROOT / "voices").glob("*/profile.json")):
-        index.append(json.loads(p.read_text()))
+    index = [json.loads(p.read_text()) for p in sorted((ROOT / "voices").glob("*/profile.json"))]
     (ROOT / "voices" / "index.json").write_text(json.dumps(index, indent=2))
-    print(f"Voice saved: voices/{slug}/  ({profile['reference_seconds']}s reference)")
+    print(f"Voice saved: voices/{slug}/  dataset {profile['dataset_seconds']}s "
+          f"across {sessions} session(s), reference {profile['reference_seconds']}s")
 
 
 if __name__ == "__main__":

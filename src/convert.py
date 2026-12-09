@@ -5,7 +5,7 @@ zero-shot voices; RVC (Applio) when a trained model exists for the voice.
 Conversion is chunked at silence boundaries and crossfaded, so phrasing,
 breaths and timing stay exactly where the original singer put them.
 """
-import subprocess, sys
+import os, subprocess, sys
 from pathlib import Path
 
 
@@ -73,14 +73,24 @@ def _seedvc(vocal: Path, reference: Path, work: Path, pitch_shift: int, quality:
 
 
 def _rvc(vocal: Path, voice_dir: Path, work: Path, pitch_shift: int) -> Path:
+    # Real Applio CLI (docs.applio.org/reference/cli): python core.py infer
     model = voice_dir / "rvc" / "model.pth"
     index = voice_dir / "rvc" / "added.index"
     out = work / "converted_rvc.wav"
-    _run([sys.executable, "-m", "applio", "infer",
-          "--model", str(model), "--index", str(index),
-          "--input", str(vocal), "--output", str(out),
+    applio = Path(os.environ.get("APPLIO_DIR", "Applio"))
+    core = applio / "core.py"
+    py = applio / ".venv" / "bin" / "python"
+    if not core.exists():
+        raise RuntimeError("Applio not installed; the Convert workflow installs it when an RVC model exists")
+    _run([str(py if py.exists() else sys.executable), str(core), "infer",
+          "--input-path", str(vocal.resolve()), "--output-path", str(out.resolve()),
+          "--pth-path", str(model.resolve()),
+          "--index-path", str(index.resolve()) if index.exists() else "",
           "--pitch", str(pitch_shift), "--f0-method", "rmvpe",
-          "--index-rate", "0.75", "--protect", "0.33"])
+          "--index-rate", "0.75", "--protect", "0.33", "--split-audio"],
+         cwd=str(applio))
+    if not out.exists():
+        raise RuntimeError("Applio RVC produced no output")
     return out
 
 
