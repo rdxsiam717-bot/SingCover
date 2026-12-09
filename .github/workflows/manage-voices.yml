@@ -1,0 +1,62 @@
+name: Manage voices
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Action"
+        type: choice
+        options: [list, remove, rename]
+        default: list
+      voice_name:
+        description: "Voice name (for remove / rename)"
+        required: false
+      new_name:
+        description: "New name (rename only)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  manage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Run action
+        run: |
+          slug() { echo "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//'; }
+          case "${{ inputs.action }}" in
+            list)
+              echo "Saved voices:"; cat voices/index.json 2>/dev/null || ls voices/ ;;
+            remove)
+              rm -rf "voices/$(slug '${{ inputs.voice_name }}')"
+              python3 - <<'PY'
+          import json, pathlib
+          idx = [json.loads(p.read_text()) for p in sorted(pathlib.Path("voices").glob("*/profile.json"))]
+          pathlib.Path("voices/index.json").write_text(json.dumps(idx, indent=2))
+          PY
+              ;;
+            rename)
+              old="voices/$(slug '${{ inputs.voice_name }}')"; new="voices/$(slug '${{ inputs.new_name }}')"
+              mv "$old" "$new"
+              python3 - "$new" "${{ inputs.new_name }}" <<'PY'
+          import json, pathlib, sys
+          p = pathlib.Path(sys.argv[1]) / "profile.json"
+          d = json.loads(p.read_text()); d["name"] = sys.argv[2]; d["slug"] = pathlib.Path(sys.argv[1]).name
+          p.write_text(json.dumps(d, indent=2))
+          idx = [json.loads(q.read_text()) for q in sorted(pathlib.Path("voices").glob("*/profile.json"))]
+          pathlib.Path("voices/index.json").write_text(json.dumps(idx, indent=2))
+          PY
+              ;;
+          esac
+      - name: Commit
+        if: inputs.action != 'list'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A voices/
+          git commit -m "Manage voices: ${{ inputs.action }} ${{ inputs.voice_name }}" || echo "nothing to commit"
+          git push

@@ -1,0 +1,63 @@
+name: Add voice
+
+on:
+  workflow_dispatch:
+    inputs:
+      voice_name:
+        description: "Name for this voice (saved permanently under this name)"
+        required: true
+      sample_path:
+        description: "Sample path in repo (e.g. inputs/voices/me.wav) — or use sample_url"
+        required: false
+      sample_url:
+        description: "Direct download URL of a clean voice sample (30s+ ideal)"
+        required: false
+      consent:
+        description: "Type yes: this is my own voice, or I have explicit permission to clone it"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  add-voice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Install dependencies
+        run: pip install -q librosa soundfile numpy
+      - name: Get sample
+        run: |
+          mkdir -p inputs/voices
+          if [ -n "${{ inputs.sample_url }}" ]; then
+            curl -L "${{ inputs.sample_url }}" -o inputs/voices/sample_input
+            echo "SAMPLE=inputs/voices/sample_input" >> "$GITHUB_ENV"
+          else
+            echo "SAMPLE=${{ inputs.sample_path }}" >> "$GITHUB_ENV"
+          fi
+      - name: Save voice (encrypted for this public repo)
+        env:
+          VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+        run: |
+          if [ -z "$VOICE_PASSPHRASE" ]; then
+            echo "VOICE_PASSPHRASE secret is missing. Add it in Settings -> Secrets and variables -> Actions, then re-run."
+            exit 1
+          fi
+          python src/add_voice.py --name "${{ inputs.voice_name }}" \
+            --sample "$SAMPLE" --consent "${{ inputs.consent }}"
+          rm -f inputs/voices/sample_input
+      - name: Commit voice permanently
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git lfs install
+          git add voices/
+          git commit -m "Add voice: ${{ inputs.voice_name }}" || echo "nothing to commit"
+          git push

@@ -1,0 +1,82 @@
+name: Convert song
+
+on:
+  workflow_dispatch:
+    inputs:
+      song_path:
+        description: "Song path in repo (e.g. inputs/songs/song.mp3) — or leave empty and use song_url"
+        required: false
+      song_url:
+        description: "Direct download URL of the song (mp3/wav/flac)"
+        required: false
+      voice:
+        description: "Saved voice name (see voices/index.json)"
+        required: true
+      engine:
+        description: "Conversion engine"
+        type: choice
+        options: [auto, seedvc, rvc]
+        default: auto
+      ambience:
+        description: "Natural ambience under the voice"
+        type: choice
+        options: [none, rain, ocean, forest, night, fireplace]
+        default: none
+      pitch_shift:
+        description: "Pitch shift in semitones (0 = keep original pitch)"
+        default: "0"
+      quality:
+        description: "Quality"
+        type: choice
+        options: [premium, preview]
+        default: premium
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Cache models
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/torch
+            ~/.cache/huggingface
+            ~/audio-separator-models
+          key: models-v1
+      - name: Install Python dependencies
+        run: pip install -q -r requirements.txt
+      - name: Get song
+        run: |
+          mkdir -p inputs/songs
+          if [ -n "${{ inputs.song_url }}" ]; then
+            curl -L "${{ inputs.song_url }}" -o inputs/songs/song_input
+            echo "SONG=inputs/songs/song_input" >> "$GITHUB_ENV"
+          else
+            echo "SONG=${{ inputs.song_path }}" >> "$GITHUB_ENV"
+          fi
+      - name: Run pipeline
+        env:
+          VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+        run: |
+          python src/pipeline.py --song "$SONG" --voice "${{ inputs.voice }}" \
+            --engine "${{ inputs.engine }}" --ambience "${{ inputs.ambience }}" \
+            --pitch-shift "${{ inputs.pitch_shift }}" --quality "${{ inputs.quality }}" \
+            --encrypt-output --out outputs/
+      - name: Upload result
+        uses: actions/upload-artifact@v4
+        with:
+          name: converted-song
+          path: outputs/
+          retention-days: 90
