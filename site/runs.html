@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Runs — Song Voice Swap</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="topnav">
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Song&nbsp;<em>Voice Swap</em></a>
+  <div class="navlinks">
+    <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="voices.html">Voices</a><a href="runs.html" class="active">Runs</a><a href="settings.html">Settings</a>
+  </div>
+  <div class="conn-pill" id="conn-pill"></div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="eyebrow">Runs <span class="live-tag" style="margin-left:6px"><i></i>live</span></span>
+    <h1>Every run, <span class="grad">in real time</span></h1>
+    <p class="lede">Conversions, voice saves and renames — with results ready to download the moment they land. Results stay available for 90 days.</p>
+  </section>
+
+  <div class="row" style="max-width:560px;margin-bottom:16px">
+    <select id="filter">
+      <option value="">All workflows</option>
+      <option>Convert song</option><option>Add voice</option><option>Manage voices</option>
+    </select>
+    <button class="btn ghost" id="refresh-btn" style="flex:none">Refresh now</button>
+  </div>
+
+  <div id="runs"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+
+  <div class="card" style="margin-top:20px">
+    <h2>Opening an encrypted result</h2>
+    <p>Encrypted deliveries arrive as <span class="mono">.enc</span> files. Open them on your own machine:</p>
+    <p class="mono" style="margin-top:10px;background:rgba(0,0,0,.35);padding:12px 14px;border-radius:11px;font-size:.85rem;overflow-x:auto;white-space:nowrap">VOICE_PASSPHRASE=your-passphrase python src/voice_vault.py decrypt song.mp3.enc</p>
+    <p style="margin-top:10px">Open deliveries need none of this — the MP3 and WAV play straight away. A quality report rides along with every result.</p>
+  </div>
+</main>
+
+<footer>Premium conversions typically take 20–60 minutes on free runners. The elapsed timer above is live.</footer>
+<nav class="bottomnav">
+  <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
+  <a href="convert.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
+  <a href="voices.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Voices</a>
+  <a href="runs.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Runs</a>
+  <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
+</nav>
+<div id="toasts"></div>
+<script src="assets/api.js"></script>
+<script>
+let artifactCache = {};
+
+async function render() {
+  const box = document.getElementById("runs");
+  const filter = document.getElementById("filter").value;
+  try {
+    let runs = await getRuns(30);
+    if (filter) runs = runs.filter(r => r.name === filter);
+    if (!runs.length) { box.innerHTML = '<div class="empty">Nothing here yet. Start a conversion and watch it appear.</div>'; return; }
+    box.innerHTML = runs.map(r => `
+      <div class="run-row">
+        <div class="run-main">
+          <div class="run-title">${r.name} <span class="run-meta">#${r.run_number}</span></div>
+          <div class="run-meta">${ago(r.created_at)} · ${elapsed(r)}${r.status !== "completed" ? " elapsed" : ""}</div>
+        </div>
+        ${runPill(r)}
+        <span id="art-${r.id}"></span>
+        <a class="btn small ghost" href="${r.html_url}" target="_blank" rel="noopener">Logs</a>
+      </div>`).join("");
+    for (const r of runs) {
+      if (r.status === "completed" && r.conclusion === "success" && r.name === "Convert song") {
+        const slot = document.getElementById("art-" + r.id);
+        if (!slot) continue;
+        if (!artifactCache[r.id]) artifactCache[r.id] = await getRunArtifacts(r.id);
+        const arts = artifactCache[r.id];
+        slot.innerHTML = arts.length
+          ? arts.map(a => `<button class="btn small" onclick="dl(${a.id},'${a.name}.zip')">Download</button>`).join(" ")
+          : '<span class="pill">artifact expired</span>';
+      }
+    }
+  } catch (e) { toast("Runs refresh failed: " + e.message, "err"); }
+}
+async function dl(id, name) {
+  if (!token()) return toast("Connect your token in Settings to download results.", "err");
+  try { await downloadArtifact(id, name); toast("Download started.", "ok"); }
+  catch (e) { toast(e.message, "err"); }
+}
+document.getElementById("filter").addEventListener("change", render);
+document.getElementById("refresh-btn").addEventListener("click", render);
+render();
+setInterval(() => { if (!document.hidden) render(); }, 10000);
+setInterval(() => { if (!document.hidden) render(); }, 1000 * 30);
+</script>
+</body>
+</html>

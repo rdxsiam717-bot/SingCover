@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voices — Song Voice Swap</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="topnav">
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Song&nbsp;<em>Voice Swap</em></a>
+  <div class="navlinks">
+    <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="voices.html" class="active">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
+  </div>
+  <div class="conn-pill" id="conn-pill"></div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="eyebrow">Voices</span>
+    <h1>Your saved <span class="grad">voices</span></h1>
+    <p class="lede">Each voice is stored permanently under the name you give it — until you rename or remove it. Open storage is the default; encrypted storage seals the voice behind your passphrase.</p>
+  </section>
+
+  <div id="voice-grid" class="grid c3"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+
+  <h2 class="section-title">Add a voice</h2>
+  <p class="section-sub">30–60 seconds of clean voice is enough to start. Singing samples clone singing best — include some high and low notes.</p>
+  <div class="card" style="max-width:720px">
+    <label class="f">Voice name</label>
+    <input type="text" id="v-name" placeholder="e.g. My Voice">
+    <label class="f">Sample URL (direct audio link)</label>
+    <input type="url" id="v-url" placeholder="https://…/voice.wav">
+    <label class="f">…or upload a sample file</label>
+    <label class="drop" id="v-drop">
+      <input type="file" id="v-file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg">
+      <span id="v-drop-label">Drop your voice sample here or <b>tap to choose</b></span>
+    </label>
+    <label class="f">Storage mode</label>
+    <div class="mode-toggle" id="storage-mode">
+      <button type="button" class="mode-opt sel" data-mode="open"><b>Open</b><span>Stored plainly in the repo. Anyone can see the reference.</span></button>
+      <button type="button" class="mode-opt" data-mode="encrypted" data-mode-encrypted disabled><b>Encrypted</b><span>AES-256 sealed. Only your passphrase opens it.</span><span class="lock"></span></button>
+    </div>
+    <p class="hint" data-mode-note></p>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin-top:16px;cursor:pointer">
+      <input type="checkbox" id="v-consent" style="width:18px;height:18px;margin-top:2px;accent-color:var(--violet)">
+      <span style="font-size:.92rem;color:var(--muted)">This is my own voice, or I hold explicit permission to clone it.</span>
+    </label>
+    <div style="margin-top:18px"><button class="btn block" id="v-go">Save voice permanently</button></div>
+  </div>
+
+  <h2 class="section-title">Premium identity: train RVC</h2>
+  <div class="card" style="max-width:720px">
+    <p>Seed-VC works instantly from a short sample. For the most stable identity across a whole song, train an RVC model on 10–30 minutes of clean voice using the free GPU notebook in the repo (<span class="mono">notebooks/train_rvc_kaggle.ipynb</span>), then place <span class="mono">model.pth</span> and <span class="mono">added.index</span> in the voice's <span class="mono">rvc/</span> folder. Conversions pick it up automatically.</p>
+  </div>
+</main>
+
+<footer>Voices stay until you remove them. Removal is permanent — the reference and any model are deleted from the repo.</footer>
+<nav class="bottomnav">
+  <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
+  <a href="convert.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
+  <a href="voices.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Voices</a>
+  <a href="runs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Runs</a>
+  <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
+</nav>
+<div id="toasts"></div>
+<script src="assets/api.js"></script>
+<script>
+initModeToggle("storage-mode");
+initDrop("v-drop", "v-file", "v-drop-label");
+refreshModeAvailability();
+
+async function loadVoices() {
+  const grid = document.getElementById("voice-grid");
+  const voices = await getVoices();
+  if (!voices.length) {
+    grid.innerHTML = '<div class="empty" style="grid-column:1/-1">No voices saved yet. Add your first one below — it takes under a minute.</div>';
+    return;
+  }
+  grid.innerHTML = voices.map(v => `
+    <div class="card voice-card">
+      <div class="avatar">${(v.name || "?").trim().charAt(0).toUpperCase()}</div>
+      <h2>${v.name}</h2>
+      <p>Saved ${v.created || ""} · ${v.reference_seconds || "?"}s reference</p>
+      <div class="row" style="margin-top:12px;gap:8px">
+        ${v.encrypted ? '<span class="pill violet">🔒 encrypted</span>' : '<span class="pill cyan">open</span>'}
+        ${v.rvc_trained ? '<span class="pill green">RVC trained</span>' : '<span class="pill">Seed-VC</span>'}
+      </div>
+      <div class="row" style="margin-top:16px">
+        <button class="btn small ghost" onclick="renameVoice('${v.name.replace(/'/g, "\\'")}')">Rename</button>
+        <button class="btn small danger" onclick="removeVoice('${v.name.replace(/'/g, "\\'")}')">Remove</button>
+      </div>
+    </div>`).join("");
+}
+loadVoices();
+setInterval(() => { if (!document.hidden) loadVoices(); }, 20000);
+
+async function renameVoice(name) {
+  const nn = prompt("New name for this voice:", name);
+  if (!nn || nn === name) return;
+  try { await dispatch(WORKFLOWS.manage, { action: "rename", voice_name: name, new_name: nn }); toast("Rename started. The list refreshes automatically.", "ok"); }
+  catch (e) { toast(e.message, "err"); }
+}
+async function removeVoice(name) {
+  if (!confirm(`Remove "${name}" permanently? Its reference and model will be deleted.`)) return;
+  try { await dispatch(WORKFLOWS.manage, { action: "remove", voice_name: name, new_name: "" }); toast("Removal started.", "ok"); }
+  catch (e) { toast(e.message, "err"); }
+}
+
+document.getElementById("v-go").addEventListener("click", async () => {
+  const btn = document.getElementById("v-go");
+  const name = document.getElementById("v-name").value.trim();
+  const url = document.getElementById("v-url").value.trim();
+  const file = document.getElementById("v-file").files[0];
+  if (!name) return toast("Give the voice a name.", "err");
+  if (!url && !file) return toast("Add a sample URL or upload a file.", "err");
+  if (!document.getElementById("v-consent").checked) return toast("Confirm the consent box first.", "err");
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const inputs = { voice_name: name, storage_mode: modeValue("storage-mode"), consent: "yes", sample_path: "", sample_url: "" };
+    if (file) {
+      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+      inputs.sample_path = await uploadFileToRepo("inputs/voices/" + safe, file, "Upload voice sample");
+    } else inputs.sample_url = url;
+    await dispatch(WORKFLOWS.addVoice, inputs);
+    toast(`Saving "${name}". Watch it land on the Runs page.`, "ok");
+    setTimeout(loadVoices, 15000);
+  } catch (e) { toast(e.message, "err"); }
+  btn.disabled = false; btn.textContent = "Save voice permanently";
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Convert — Song Voice Swap</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="topnav">
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Song&nbsp;<em>Voice Swap</em></a>
+  <div class="navlinks">
+    <a href="index.html">Studio</a><a href="convert.html" class="active">Convert</a><a href="voices.html">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
+  </div>
+  <div class="conn-pill" id="conn-pill"></div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="eyebrow">Convert</span>
+    <h1>Re-sing a song in <span class="grad">your voice</span></h1>
+    <p class="lede">The instrumental disappears. The performance stays. Only the voice changes.</p>
+  </section>
+
+  <div class="grid c2" style="align-items:start">
+    <div class="card">
+      <h2>1 · The song</h2>
+      <label class="f">Song URL (direct mp3 / wav / flac link)</label>
+      <input type="url" id="song-url" placeholder="https://…/song.mp3">
+      <p class="hint">URL is the cleanest route — nothing is committed to the public repo.</p>
+      <label class="f">…or upload a file</label>
+      <label class="drop" id="song-drop">
+        <input type="file" id="song-file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg">
+        <span id="song-drop-label">Drop your song here or <b>tap to choose</b><br><small>Uploads commit the file to this public repo. Prefer URL for private songs.</small></span>
+      </label>
+
+      <label class="f">2 · Voice</label>
+      <select id="voice-select"><option value="">Loading voices…</option></select>
+      <p class="hint" id="voice-hint"></p>
+
+      <label class="f">3 · Delivery mode</label>
+      <div class="mode-toggle" id="output-mode">
+        <button type="button" class="mode-opt sel" data-mode="open"><b>Open</b><span>Ready MP3 + WAV, straight from the run.</span></button>
+        <button type="button" class="mode-opt" data-mode="encrypted" data-mode-encrypted disabled><b>Encrypted</b><span>AES-256 sealed result, opened with your passphrase.</span><span class="lock"></span></button>
+      </div>
+      <p class="hint" data-mode-note></p>
+    </div>
+
+    <div class="card">
+      <h2>4 · Shape the result</h2>
+      <label class="f">Ambience under the voice</label>
+      <select id="ambience">
+        <option value="none">None — pure vocal</option>
+        <option value="rain">Rain</option><option value="ocean">Ocean</option>
+        <option value="forest">Forest</option><option value="night">Night air</option>
+        <option value="fireplace">Fireplace</option>
+      </select>
+      <div class="row">
+        <div>
+          <label class="f">Engine</label>
+          <select id="engine"><option value="auto">Auto (best available)</option><option value="seedvc">Seed-VC</option><option value="rvc">RVC (trained)</option></select>
+        </div>
+        <div>
+          <label class="f">Quality</label>
+          <select id="quality"><option value="premium">Premium</option><option value="preview">Preview (faster)</option></select>
+        </div>
+      </div>
+      <label class="f">Pitch shift (semitones)</label>
+      <input type="number" id="pitch" value="0" min="-12" max="12" step="1">
+      <p class="hint">Leave at 0 to keep the original pitch. Shift only when the target voice sits in a very different range.</p>
+
+      <div style="margin-top:22px">
+        <button class="btn block" id="go">Start conversion</button>
+        <p class="hint" style="text-align:center;margin-top:10px">Premium runs take roughly 20–60 minutes on free runners. Watch it live on the Runs page.</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="started" style="display:none;margin-top:18px" class="card">
+    <h2>Conversion started <span class="live-tag" style="margin-left:6px"><i></i>live</span></h2>
+    <p>Your run is queued. This panel follows it in real time.</p>
+    <div id="started-run" style="margin-top:14px"></div>
+  </div>
+</main>
+
+<footer>Only convert songs you hold rights to process, into voices you own or hold permission for.</footer>
+<nav class="bottomnav">
+  <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
+  <a href="convert.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
+  <a href="voices.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Voices</a>
+  <a href="runs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Runs</a>
+  <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
+</nav>
+<div id="toasts"></div>
+<script src="assets/api.js"></script>
+<script>
+initModeToggle("output-mode");
+initDrop("song-drop", "song-file", "song-drop-label");
+refreshModeAvailability();
+
+async function loadVoices() {
+  const sel = document.getElementById("voice-select");
+  const voices = await getVoices();
+  if (!voices.length) {
+    sel.innerHTML = '<option value="">No voices saved yet</option>';
+    document.getElementById("voice-hint").innerHTML = 'Add your first voice on the <a href="voices.html" style="color:var(--cyan)">Voices page</a>.';
+    return;
+  }
+  sel.innerHTML = voices.map(v => `<option value="${v.name}">${v.name}${v.encrypted ? " 🔒" : ""}${v.rvc_trained ? " · RVC" : ""}</option>`).join("");
+}
+loadVoices();
+
+let watchTimer = null;
+async function watchLatest(sinceIso) {
+  const runs = await getRuns(10);
+  const run = runs.find(r => r.name === "Convert song" && new Date(r.created_at) >= new Date(sinceIso));
+  const box = document.getElementById("started-run");
+  if (!run) { box.innerHTML = '<div class="skel"></div>'; return; }
+  box.innerHTML = `<div class="run-row"><div class="run-main">
+    <div class="run-title">Convert song #${run.run_number}</div>
+    <div class="run-meta">${ago(run.created_at)} · ${elapsed(run)} elapsed</div></div>
+    ${runPill(run)}<a class="btn small ghost" href="${run.html_url}" target="_blank" rel="noopener">Open</a>
+    ${run.status === "completed" && run.conclusion === "success" ? '<a class="btn small" href="runs.html">Get result</a>' : ""}</div>`;
+  if (run.status === "completed") { clearInterval(watchTimer); toast(run.conclusion === "success" ? "Conversion finished. Grab it on the Runs page." : "Run ended: " + run.conclusion, run.conclusion === "success" ? "ok" : "err"); }
+}
+
+document.getElementById("go").addEventListener("click", async () => {
+  const btn = document.getElementById("go");
+  const voice = document.getElementById("voice-select").value;
+  const url = document.getElementById("song-url").value.trim();
+  const file = document.getElementById("song-file").files[0];
+  if (!voice) return toast("Pick a voice first.", "err");
+  if (!url && !file) return toast("Add a song URL or upload a file.", "err");
+  btn.disabled = true; btn.textContent = "Starting…";
+  try {
+    const inputs = {
+      voice, output_mode: modeValue("output-mode"),
+      engine: document.getElementById("engine").value,
+      ambience: document.getElementById("ambience").value,
+      pitch_shift: String(document.getElementById("pitch").value || 0),
+      quality: document.getElementById("quality").value,
+      song_path: "", song_url: ""
+    };
+    if (file) {
+      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+      inputs.song_path = await uploadFileToRepo("inputs/songs/" + safe, file, "Upload song for conversion");
+    } else inputs.song_url = url;
+    const since = new Date(Date.now() - 5000).toISOString();
+    await dispatch(WORKFLOWS.convert, inputs);
+    document.getElementById("started").style.display = "block";
+    document.getElementById("started").scrollIntoView({ behavior: "smooth" });
+    toast("Conversion started.", "ok");
+    watchLatest(since);
+    watchTimer = setInterval(() => watchLatest(since), 8000);
+  } catch (e) { toast(e.message, "err"); }
+  btn.disabled = false; btn.textContent = "Start conversion";
+});
+</script>
+</body>
+</html>

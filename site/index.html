@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Song Voice Swap — Studio</title>
+<meta name="description" content="Remove a song's instrumental and re-sing the vocal in your saved cloned voice.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="topnav">
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Song&nbsp;<em>Voice Swap</em></a>
+  <div class="navlinks">
+    <a href="index.html" class="active">Studio</a><a href="convert.html">Convert</a><a href="voices.html">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
+  </div>
+  <div class="conn-pill" id="conn-pill"></div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="eyebrow">● Live studio</span>
+    <h1>Your songs.<br><span class="grad">Your voice.</span></h1>
+    <p class="lede">Drop in any song. The studio strips the instrumental, keeps every breath and swell of the original performance, and re-sings it in a voice you saved. Vocals only — or floating over rain, ocean, forest night air.</p>
+    <div class="row" style="margin-top:20px;max-width:480px">
+      <a class="btn" href="convert.html">Convert a song</a>
+      <a class="btn ghost" href="voices.html">Manage voices</a>
+    </div>
+  </section>
+
+  <div class="grid c4">
+    <div class="card"><div class="stat-num" id="st-voices">–</div><div class="stat-lab">Saved voices</div></div>
+    <div class="card"><div class="stat-num" id="st-runs">–</div><div class="stat-lab">Total runs</div></div>
+    <div class="card"><div class="stat-num" id="st-active">–</div><div class="stat-lab">Running now</div></div>
+    <div class="card"><div class="stat-num" id="st-mode">Open</div><div class="stat-lab">Default delivery mode</div></div>
+  </div>
+
+  <h2 class="section-title">Live activity <span class="live-tag" style="margin-left:8px"><i></i>auto-refreshing</span></h2>
+  <p class="section-sub">Every conversion and voice change, as it happens.</p>
+  <div id="live-runs"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+
+  <h2 class="section-title">How it works</h2>
+  <div class="grid c3">
+    <div class="card"><h2>1 · Separate</h2><p>BS-RoFormer plus HT-Demucs FT ensemble lift the vocal out of the mix. The instrumental is discarded. Denoise and de-reverb polish what remains.</p></div>
+    <div class="card"><h2>2 · Re-sing</h2><p>Seed-VC's singing model — or your trained RVC model — converts the vocal into your saved voice. Timing, melody and emotion come from the original singer, untouched.</p></div>
+    <div class="card"><h2>3 · Master</h2><p>The original loudness envelope is restored moment by moment, then de-essing, EQ and loudness mastering. A quality gate checks clipping and pitch contour before delivery.</p></div>
+  </div>
+
+  <div class="grid c2">
+    <div class="card">
+      <h2>Open or encrypted — your choice, every time</h2>
+      <p><b style="color:var(--text)">Open</b> is the default: voices stored plainly, results delivered as ready MP3/WAV. <b style="color:var(--text)">Encrypted</b> wraps voices and results in AES-256 behind your passphrase. Encrypted unlocks the moment the <span class="mono">VOICE_PASSPHRASE</span> secret exists — the studio checks live and enables it automatically.</p>
+      <p style="margin-top:10px" data-mode-note class="hint"></p>
+    </div>
+    <div class="card">
+      <h2>First time here?</h2>
+      <p>Connect a GitHub token in Settings so the studio can run conversions for you. Then add your voice, pick a song, and watch it happen live.</p>
+      <div style="margin-top:14px"><a class="btn small" href="settings.html">Connect token</a></div>
+    </div>
+  </div>
+</main>
+
+<footer>Song Voice Swap · runs on GitHub Actions · voices you own or hold permission for, songs you hold rights to process.</footer>
+<nav class="bottomnav">
+  <a href="index.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
+  <a href="convert.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
+  <a href="voices.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Voices</a>
+  <a href="runs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Runs</a>
+  <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
+</nav>
+<div id="toasts"></div>
+<script src="assets/api.js"></script>
+<script>
+async function refresh() {
+  try {
+    const [voices, runs] = await Promise.all([getVoices(), getRuns(8)]);
+    document.getElementById("st-voices").textContent = voices.length;
+    const all = await getRuns(100);
+    document.getElementById("st-runs").textContent = all.length;
+    document.getElementById("st-active").textContent = all.filter(r => r.status !== "completed").length;
+    const box = document.getElementById("live-runs");
+    if (!runs.length) { box.innerHTML = '<div class="empty">No runs yet. Your first conversion will appear here live.</div>'; return; }
+    box.innerHTML = runs.map(r => `
+      <div class="run-row">
+        <div class="run-main">
+          <div class="run-title">${r.name} <span class="run-meta">#${r.run_number}</span></div>
+          <div class="run-meta">${ago(r.created_at)} · ${elapsed(r)}${r.status !== "completed" ? " elapsed" : ""}</div>
+        </div>
+        ${runPill(r)}
+        <a class="btn small ghost" href="${r.html_url}" target="_blank" rel="noopener">Open</a>
+      </div>`).join("");
+  } catch (e) { toast("Live refresh failed: " + e.message, "err"); }
+}
+refresh(); refreshModeAvailability();
+setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+</script>
+</body>
+</html>

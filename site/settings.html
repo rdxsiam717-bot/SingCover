@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Settings — Song Voice Swap</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="topnav">
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Song&nbsp;<em>Voice Swap</em></a>
+  <div class="navlinks">
+    <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="voices.html">Voices</a><a href="runs.html">Runs</a><a href="settings.html" class="active">Settings</a>
+  </div>
+  <div class="conn-pill" id="conn-pill"></div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="eyebrow">Settings</span>
+    <h1>Connect. Unlock. <span class="grad">Create.</span></h1>
+    <p class="lede">Two one-time steps give this studio full control: a GitHub token for running conversions, and an optional passphrase secret for encrypted mode.</p>
+  </section>
+
+  <div class="grid c2" style="align-items:start">
+    <div class="card">
+      <h2>1 · GitHub token</h2>
+      <p id="token-state">Checking…</p>
+      <label class="f">Fine-grained personal access token</label>
+      <input type="password" id="token-input" placeholder="github_pat_…">
+      <p class="hint">Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Repository access: only <span class="mono">song-voice-swap</span>. Permissions: Actions <b>Read and write</b>, Contents <b>Read and write</b>, Secrets <b>Read-only</b> (so the studio can detect encrypted mode). The token is stored only in this browser — never sent anywhere except GitHub's API.</p>
+      <div class="row" style="margin-top:16px">
+        <button class="btn" id="token-save">Connect</button>
+        <button class="btn ghost" id="token-clear">Disconnect</button>
+      </div>
+      <div style="margin-top:12px"><a class="btn small ghost" href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener">Create a token on GitHub</a></div>
+    </div>
+
+    <div class="card">
+      <h2>2 · Encrypted mode</h2>
+      <p id="secret-state">Checking…</p>
+      <p style="margin-top:8px">Encrypted voices and results are sealed with AES-256 behind the <span class="mono">VOICE_PASSPHRASE</span> repository secret. The studio checks for it live: encrypted options stay disabled everywhere until the secret exists, then unlock automatically.</p>
+      <div style="margin-top:14px" class="row">
+        <a class="btn small" href="https://github.com/rdxsiam717-bot/song-voice-swap/settings/secrets/actions" target="_blank" rel="noopener">Open repo secrets</a>
+        <button class="btn small ghost" id="secret-recheck">Re-check now</button>
+      </div>
+      <p class="hint" style="margin-top:12px">Name the secret exactly <span class="mono">VOICE_PASSPHRASE</span>. Keep your own copy of the passphrase — without it, encrypted voices and results cannot be opened.</p>
+    </div>
+  </div>
+
+  <h2 class="section-title">Open vs encrypted</h2>
+  <div class="grid c2">
+    <div class="card">
+      <h2>Open <span class="pill cyan" style="margin-left:6px">default</span></h2>
+      <p>Voices are stored plainly in the public repo. Results arrive as ready MP3 and WAV files. Fastest path, zero setup — and fully visible to anyone who browses the repo. Choose it when convenience wins.</p>
+    </div>
+    <div class="card">
+      <h2>Encrypted <span class="pill violet" style="margin-left:6px">passphrase-sealed</span></h2>
+      <p>Voice references, trained models and delivered results are AES-256 ciphertext. The public repo shows nothing usable. You open results locally with your passphrase. Choose it when privacy wins.</p>
+    </div>
+  </div>
+
+  <h2 class="section-title">Repository</h2>
+  <div class="card">
+    <div class="row">
+      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/song-voice-swap" target="_blank" rel="noopener">Open repository</a>
+      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/song-voice-swap/actions" target="_blank" rel="noopener">Actions on GitHub</a>
+      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/song-voice-swap/blob/main/docs/VOICES.md" target="_blank" rel="noopener">Voice guide</a>
+    </div>
+    <p style="margin-top:14px">Everything this studio does also works directly in GitHub Actions — the website is a control layer, never a lock-in. Your voices, models and history live in the repo itself.</p>
+  </div>
+</main>
+
+<footer>Your token never leaves this browser. Revoke it any time in GitHub settings.</footer>
+<nav class="bottomnav">
+  <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
+  <a href="convert.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
+  <a href="voices.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Voices</a>
+  <a href="runs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Runs</a>
+  <a href="settings.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
+</nav>
+<div id="toasts"></div>
+<script src="assets/api.js"></script>
+<script>
+async function paintToken() {
+  const el = document.getElementById("token-state");
+  if (!token()) { el.innerHTML = '<span class="pill amber">not connected</span> <span style="color:var(--muted)">The studio is read-only until a token is connected.</span>'; return; }
+  try {
+    const me = await gh("/user");
+    el.innerHTML = `<span class="pill green">connected</span> <span style="color:var(--muted)">Signed in as <b style="color:var(--text)">${me.login}</b>. Full control unlocked.</span>`;
+  } catch (e) { el.innerHTML = '<span class="pill red">token rejected</span> <span style="color:var(--muted)">' + e.message + '</span>'; }
+}
+async function paintSecret() {
+  const el = document.getElementById("secret-state");
+  if (!token()) { el.innerHTML = '<span class="pill">unknown</span> <span style="color:var(--muted)">Connect a token so the studio can check for the secret.</span>'; return; }
+  try {
+    const names = await getSecretNames();
+    el.innerHTML = names.includes("VOICE_PASSPHRASE")
+      ? '<span class="pill green">unlocked</span> <span style="color:var(--muted)">VOICE_PASSPHRASE exists. Encrypted options are enabled everywhere.</span>'
+      : '<span class="pill amber">locked</span> <span style="color:var(--muted)">No VOICE_PASSPHRASE secret yet. Encrypted options stay disabled until you add it.</span>';
+  } catch (e) { el.innerHTML = '<span class="pill red">check failed</span> <span style="color:var(--muted)">' + e.message + ' (the token may need Secrets read permission)</span>'; }
+}
+document.getElementById("token-save").addEventListener("click", async () => {
+  const v = document.getElementById("token-input").value.trim();
+  if (!v) return toast("Paste a token first.", "err");
+  setToken(v); paintConn(); await paintToken(); await paintSecret();
+  toast("Token connected.", "ok");
+});
+document.getElementById("token-clear").addEventListener("click", () => {
+  setToken(""); paintConn(); paintToken(); paintSecret(); toast("Token removed from this browser.");
+});
+document.getElementById("secret-recheck").addEventListener("click", paintSecret);
+paintToken(); paintSecret();
+</script>
+</body>
+</html>
