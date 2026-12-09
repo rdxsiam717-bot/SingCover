@@ -73,6 +73,16 @@ jobs:
           key: models-v1
       - name: Install Python dependencies
         run: pip install -q -r requirements.txt
+      - name: Install Applio (only when this voice has a trained RVC model)
+        run: |
+          SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-')
+          if [ -f "voices/$SLUG/rvc/model.pth" ] || [ -f "voices/$SLUG/rvc/model.pth.enc" ]; then
+            git clone --depth 1 https://github.com/IAHispano/Applio.git Applio
+            cd Applio && bash run-install.sh
+            echo "APPLIO_DIR=$GITHUB_WORKSPACE/Applio" >> "$GITHUB_ENV"
+          else
+            echo "No RVC model for this voice; Seed-VC engine will be used."
+          fi
       - name: Get song
         run: |
           mkdir -p inputs/songs

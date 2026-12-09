@@ -1,0 +1,109 @@
+name: Train RVC model
+
+on:
+  workflow_dispatch:
+    inputs:
+      voice:
+        description: "Saved voice name with a recorded dataset (see voices/index.json)"
+        required: true
+      epochs:
+        description: "Training epochs this run (CPU is slow; training resumes across runs)"
+        default: "100"
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Resolve voice slug
+        run: |
+          SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-')
+          echo "SLUG=$SLUG" >> "$GITHUB_ENV"
+      - name: Cache Applio + training checkpoints (resume across runs)
+        uses: actions/cache@v4
+        with:
+          path: |
+            Applio/.venv
+            Applio/logs
+            Applio/assets
+          key: applio-train-${{ env.SLUG }}-v1
+          restore-keys: applio-train-${{ env.SLUG }}-
+      - name: Prepare dataset
+        env:
+          VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+        run: |
+          mkdir -p Applio/assets/datasets/$SLUG
+          python3 - <<'PY'
+          import os, subprocess, glob, shutil
+          slug = os.environ["SLUG"]
+          srcs = sorted(glob.glob(f"voices/{slug}/dataset/session-*.wav")) + sorted(glob.glob(f"voices/{slug}/dataset/session-*.wav.enc"))
+          if not srcs:
+              raise SystemExit("No dataset sessions for this voice. Record with the mic studio or add a sample first.")
+          for s in srcs:
+              dst = f"Applio/assets/datasets/{slug}/" + os.path.basename(s).replace(".enc", "")
+              if s.endswith(".enc"):
+                  if not os.environ.get("VOICE_PASSPHRASE"):
+                      raise SystemExit("Dataset is encrypted but VOICE_PASSPHRASE secret is missing.")
+                  subprocess.run(["python3", "src/voice_vault.py", "decrypt", s], check=True)
+                  shutil.move(s[:-4], dst)
+              else:
+                  shutil.copy(s, dst)
+          print(f"Dataset ready: {len(srcs)} session(s)")
+          PY
+      - name: Install Applio
+        run: |
+          if [ ! -d Applio/.venv ]; then
+            git clone --depth 1 https://github.com/IAHispano/Applio.git Applio-src
+            cp -r Applio-src/. Applio/
+            cd Applio && bash run-install.sh
+          fi
+          ls Applio/.venv/bin/python
+      - name: Train (CPU; checkpoints resume on re-run)
+        run: |
+          cd Applio
+          PY=.venv/bin/python
+          $PY core.py preprocess --model-name "$SLUG" --dataset-path "assets/datasets/$SLUG" --sample-rate 40000 --cpu-cores 4
+          $PY core.py extract --model-name "$SLUG" --sample-rate 40000 --cpu-cores 4 --f0-method rmvpe --embedder-model contentvec
+          # CPU training is slow: cap this run at ~4.5 h; checkpoints let the next run continue.
+          timeout 16200 $PY core.py train --model-name "$SLUG" --sample-rate 40000 --batch-size 4 --save-every-epoch 10 --total-epoch "${{ inputs.epochs }}" --checkpointing || echo "Training time cap reached; latest checkpoint will be exported."
+          $PY core.py index --model-name "$SLUG" --index-algorithm Auto || true
+      - name: Export model into the voice folder
+        env:
+          VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, shutil, subprocess
+          slug = os.environ["SLUG"]
+          pths = [p for p in glob.glob(f"Applio/logs/{slug}/*.pth") if not os.path.basename(p).startswith(("G_", "D_"))]
+          if not pths:
+              raise SystemExit("No exported .pth yet. Re-run Train to continue from checkpoints.")
+          os.makedirs(f"voices/{slug}/rvc", exist_ok=True)
+          shutil.copy(sorted(pths)[-1], f"voices/{slug}/rvc/model.pth")
+          idx = glob.glob(f"Applio/logs/{slug}/*.index")
+          if idx:
+              shutil.copy(sorted(idx)[-1], f"voices/{slug}/rvc/added.index")
+          prof = json.load(open(f"voices/{slug}/profile.json"))
+          prof["rvc_trained"] = True
+          json.dump(prof, open(f"voices/{slug}/profile.json", "w"), indent=2)
+          index = [json.load(open(p)) for p in sorted(glob.glob("voices/*/profile.json"))]
+          json.dump(index, open("voices/index.json", "w"), indent=2)
+          if prof.get("encrypted"):
+              for f in [f"voices/{slug}/rvc/model.pth", f"voices/{slug}/rvc/added.index"]:
+                  if os.path.exists(f):
+                      subprocess.run(["python3", "src/voice_vault.py", "encrypt", f], check=True)
+                      os.remove(f)
+          print("RVC model exported for", slug)
+          PY
+      - name: Commit trained model
+        run: |
+          git config user.name "SingCover"
+          git config user.email "actions@github.com"
+          git add -f voices/
+          git commit -m "Train RVC model: ${{ inputs.voice }}" || echo "Nothing to commit"
+          git push
