@@ -245,7 +245,7 @@ footer .serif{font-size:1.3rem;color:var(--muted)}
 @media(hover:hover) and (pointer:fine){#cursor-glow{display:block}}
 .hero h1 .grad,.page-head h1 .grad{background-size:220% 100%;animation:shimmer 7s ease-in-out infinite}
 @keyframes shimmer{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
-body{animation:pagein .7s ease both}
+/* page-in animation removed: body-level animation caused scroll repaint flicker */
 @keyframes pagein{from{opacity:0}to{opacity:1}}
 .hero .eyebrow,.hero h1,.hero .tagline,.hero .lede,.hero-cta{animation:risein .9s cubic-bezier(.2,.7,.2,1) both}
 .hero h1{animation-delay:.08s}.hero .tagline{animation-delay:.2s}.hero .lede{animation-delay:.3s}.hero-cta{animation-delay:.42s}
@@ -326,3 +326,20 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .pitch-scale{display:flex;justify-content:space-between;color:var(--faint);font-size:.74rem;margin-top:6px}
 @media(max-width:900px){.convert-grid{grid-template-columns:1fr}.convert-side{position:static}}
 @media(max-width:520px){.field-row{grid-template-columns:1fr}.step-card{padding:19px}}
+
+/* ---------- Scroll smoothness: no blink, no repaint storms ---------- */
+html{-webkit-tap-highlight-color:transparent}
+.aurora{transform:translateZ(0)}
+body.scrolling .aurora i,body.scrolling .grad,body.scrolling .marquee-track,body.scrolling .wave-divider path,body.scrolling .logo-mark,body.scrolling .eyebrow,body.scrolling .scroll-cue{animation-play-state:paused!important}
+.reveal{transform:translateY(14px);transition:opacity .5s ease,transform .5s ease}
+.reveal-l{transform:translateX(-16px)}.reveal-r{transform:translateX(16px)}
+.reveal.in{transform:none}
+.drop{width:100%}
+@media(max-width:768px){
+  .topnav,.bottomnav{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,8,22,.97)}
+  .aurora i:nth-child(3){display:none}
+  .aurora i{opacity:.32}
+  .aurora i:nth-child(1){width:44vmax;height:44vmax}
+  .aurora i:nth-child(2){width:38vmax;height:38vmax}
+  .card{box-shadow:0 10px 28px rgba(0,0,0,.45)}
+}

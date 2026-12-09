@@ -377,13 +377,19 @@ function initFx() {
   // Scroll progress
   const bar = document.createElement("div"); bar.id = "scroll-progress"; document.body.appendChild(bar);
   let ticking = false;
+  let _scrollTick = false, _scrollIdle = null;
   addEventListener("scroll", () => {
-    if (ticking) return; ticking = true;
-    requestAnimationFrame(() => {
-      const h = document.documentElement;
-      const p = h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight);
-      bar.style.transform = `scaleX(${p})`; ticking = false;
-    });
+    document.body.classList.add("scrolling");
+    clearTimeout(_scrollIdle);
+    _scrollIdle = setTimeout(() => document.body.classList.remove("scrolling"), 150);
+    if (!_scrollTick) {
+      _scrollTick = true;
+      requestAnimationFrame(() => {
+        const h = document.documentElement;
+        bar.style.transform = `scaleX(${h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)})`;
+        _scrollTick = false;
+      });
+    }
   }, { passive: true });
   // Aurora backdrop
   const aur = document.createElement("div"); aur.className = "aurora"; aur.innerHTML = "<i></i><i></i><i></i>";
