@@ -3,25 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Settings — Song Voice Swap</title>
+<title>Settings — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <nav class="topnav">
-  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Song&nbsp;<em>Voice Swap</em></a>
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#141005" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Sing<em>Cover</em></a>
   <div class="navlinks">
     <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="voices.html">Voices</a><a href="runs.html">Runs</a><a href="settings.html" class="active">Settings</a>
   </div>
   <div class="conn-pill" id="conn-pill"></div>
 </nav>
 
+<header class="page-head">
+  <span class="eyebrow">Settings</span>
+  <h1>Connect. Unlock. <span class="grad">Create.</span></h1>
+  <p class="lede">Two one-time steps give this studio full control: a GitHub token for running conversions, and an optional passphrase secret for encrypted mode.</p>
+</header>
+
 <main class="wrap">
-  <section class="hero">
-    <span class="eyebrow">Settings</span>
-    <h1>Connect. Unlock. <span class="grad">Create.</span></h1>
-    <p class="lede">Two one-time steps give this studio full control: a GitHub token for running conversions, and an optional passphrase secret for encrypted mode.</p>
-  </section>
 
   <div class="grid c2" style="align-items:start">
     <div class="card">
@@ -29,7 +30,7 @@
       <p id="token-state">Checking…</p>
       <label class="f">Fine-grained personal access token</label>
       <input type="password" id="token-input" placeholder="github_pat_…">
-      <p class="hint">Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Repository access: only <span class="mono">song-voice-swap</span>. Permissions: Actions <b>Read and write</b>, Contents <b>Read and write</b>, Secrets <b>Read-only</b> (so the studio can detect encrypted mode). The token is stored only in this browser — never sent anywhere except GitHub's API.</p>
+      <p class="hint">Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Repository access: only <span class="mono">SingCover</span>. Permissions: Actions <b>Read and write</b>, Contents <b>Read and write</b>, Secrets <b>Read-only</b> (so the studio can detect encrypted mode). The token is stored only in this browser — never sent anywhere except GitHub's API.</p>
       <div class="row" style="margin-top:16px">
         <button class="btn" id="token-save">Connect</button>
         <button class="btn ghost" id="token-clear">Disconnect</button>
@@ -42,7 +43,7 @@
       <p id="secret-state">Checking…</p>
       <p style="margin-top:8px">Encrypted voices and results are sealed with AES-256 behind the <span class="mono">VOICE_PASSPHRASE</span> repository secret. The studio checks for it live: encrypted options stay disabled everywhere until the secret exists, then unlock automatically.</p>
       <div style="margin-top:14px" class="row">
-        <a class="btn small" href="https://github.com/rdxsiam717-bot/song-voice-swap/settings/secrets/actions" target="_blank" rel="noopener">Open repo secrets</a>
+        <a class="btn small" href="https://github.com/rdxsiam717-bot/SingCover/settings/secrets/actions" target="_blank" rel="noopener">Open repo secrets</a>
         <button class="btn small ghost" id="secret-recheck">Re-check now</button>
       </div>
       <p class="hint" style="margin-top:12px">Name the secret exactly <span class="mono">VOICE_PASSPHRASE</span>. Keep your own copy of the passphrase — without it, encrypted voices and results cannot be opened.</p>
@@ -52,11 +53,11 @@
   <h2 class="section-title">Open vs encrypted</h2>
   <div class="grid c2">
     <div class="card">
-      <h2>Open <span class="pill cyan" style="margin-left:6px">default</span></h2>
+      <h2>Open <span class="pill gold" style="margin-left:6px">default</span></h2>
       <p>Voices are stored plainly in the public repo. Results arrive as ready MP3 and WAV files. Fastest path, zero setup — and fully visible to anyone who browses the repo. Choose it when convenience wins.</p>
     </div>
     <div class="card">
-      <h2>Encrypted <span class="pill violet" style="margin-left:6px">passphrase-sealed</span></h2>
+      <h2>Encrypted <span class="pill gold" style="margin-left:6px">passphrase-sealed</span></h2>
       <p>Voice references, trained models and delivered results are AES-256 ciphertext. The public repo shows nothing usable. You open results locally with your passphrase. Choose it when privacy wins.</p>
     </div>
   </div>
@@ -64,15 +65,15 @@
   <h2 class="section-title">Repository</h2>
   <div class="card">
     <div class="row">
-      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/song-voice-swap" target="_blank" rel="noopener">Open repository</a>
-      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/song-voice-swap/actions" target="_blank" rel="noopener">Actions on GitHub</a>
-      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/song-voice-swap/blob/main/docs/VOICES.md" target="_blank" rel="noopener">Voice guide</a>
+      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/SingCover" target="_blank" rel="noopener">Open repository</a>
+      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/SingCover/actions" target="_blank" rel="noopener">Actions on GitHub</a>
+      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/SingCover/blob/main/docs/VOICES.md" target="_blank" rel="noopener">Voice guide</a>
     </div>
     <p style="margin-top:14px">Everything this studio does also works directly in GitHub Actions — the website is a control layer, never a lock-in. Your voices, models and history live in the repo itself.</p>
   </div>
 </main>
 
-<footer>Your token never leaves this browser. Revoke it any time in GitHub settings.</footer>
+<footer><div class="serif">SingCover</div>Your token never leaves this browser. Revoke it any time in GitHub settings.</footer>
 <nav class="bottomnav">
   <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
   <a href="convert.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
@@ -83,6 +84,7 @@
 <div id="toasts"></div>
 <script src="assets/api.js"></script>
 <script>
+initReveals();
 async function paintToken() {
   const el = document.getElementById("token-state");
   if (!token()) { el.innerHTML = '<span class="pill amber">not connected</span> <span style="color:var(--muted)">The studio is read-only until a token is connected.</span>'; return; }

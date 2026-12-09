@@ -3,64 +3,68 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Song Voice Swap — Studio</title>
-<meta name="description" content="Remove a song's instrumental and re-sing the vocal in your saved cloned voice.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>SingCover — Every song. Your voice.</title>
+<meta name="description" content="SingCover strips any song to its bare vocal and re-sings it in your cloned voice. Cinematic. Private. Yours.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d9a441'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <nav class="topnav">
-  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Song&nbsp;<em>Voice Swap</em></a>
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#141005" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Sing<em>Cover</em></a>
   <div class="navlinks">
     <a href="index.html" class="active">Studio</a><a href="convert.html">Convert</a><a href="voices.html">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
   </div>
   <div class="conn-pill" id="conn-pill"></div>
 </nav>
 
+<header class="hero">
+  <div class="spotlight"></div>
+  <span class="eyebrow">The vocal studio</span>
+  <h1>Every song.<br><span class="grad">Your voice.</span></h1>
+  <p class="tagline">SingCover takes any track down to its bare vocal — then re-sings it as you.</p>
+  <canvas id="wave"></canvas>
+  <div class="hero-cta">
+    <a class="btn" href="convert.html">Convert a song</a>
+    <a class="btn ghost" href="voices.html">Record your voice</a>
+  </div>
+  <div class="scroll-cue">Scroll</div>
+</header>
+
+<div class="marquee"><div class="marquee-track" id="marquee"></div></div>
+
 <main class="wrap">
-  <section class="hero">
-    <span class="eyebrow">● Live studio</span>
-    <h1>Your songs.<br><span class="grad">Your voice.</span></h1>
-    <p class="lede">Drop in any song. The studio strips the instrumental, keeps every breath and swell of the original performance, and re-sings it in a voice you saved. Vocals only — or floating over rain, ocean, forest night air.</p>
-    <div class="row" style="margin-top:20px;max-width:480px">
-      <a class="btn" href="convert.html">Convert a song</a>
-      <a class="btn ghost" href="voices.html">Manage voices</a>
-    </div>
-  </section>
-
   <div class="grid c4">
-    <div class="card"><div class="stat-num" id="st-voices">–</div><div class="stat-lab">Saved voices</div></div>
-    <div class="card"><div class="stat-num" id="st-runs">–</div><div class="stat-lab">Total runs</div></div>
-    <div class="card"><div class="stat-num" id="st-active">–</div><div class="stat-lab">Running now</div></div>
-    <div class="card"><div class="stat-num" id="st-mode">Open</div><div class="stat-lab">Default delivery mode</div></div>
+    <div class="card reveal"><div class="stat-num" id="stat-voices">—</div><div class="stat-lab">Saved voices</div></div>
+    <div class="card reveal"><div class="stat-num" id="stat-runs">—</div><div class="stat-lab">Studio runs</div></div>
+    <div class="card reveal"><div class="stat-num" id="stat-active">—</div><div class="stat-lab">Live now</div></div>
+    <div class="card reveal"><div class="stat-num" id="stat-mode">Open</div><div class="stat-lab">Default delivery</div></div>
   </div>
 
-  <h2 class="section-title">Live activity <span class="live-tag" style="margin-left:8px"><i></i>auto-refreshing</span></h2>
-  <p class="section-sub">Every conversion and voice change, as it happens.</p>
-  <div id="live-runs"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+  <section class="chapter reveal"><div class="num">01</div><div>
+    <h2>The band leaves the stage.</h2>
+    <p>A premium RoFormer ensemble separates the vocal from everything else — drums, strings, synths, all of it — then denoise and de-reverb polish what remains. What survives is a clean, dry, human vocal line.</p>
+  </div></section>
+  <section class="chapter reveal"><div class="num">02</div><div>
+    <h2>Your voice takes the melody.</h2>
+    <p>Seed-VC re-sings every word in your cloned voice, following the original pitch, timing, breath and emotion. Train a premium RVC model from your mic recordings and the resemblance deepens further. The performance stays. The singer becomes you.</p>
+  </div></section>
+  <section class="chapter reveal"><div class="num">03</div><div>
+    <h2>Mastered like a record.</h2>
+    <p>The original loudness envelope is restored phrase by phrase, then studio EQ, compression and loudness mastering finish the take. Optional rain, ocean or firelight can sit beneath the voice. A quality gate checks pitch fidelity and clarity before anything is delivered.</p>
+  </div></section>
 
-  <h2 class="section-title">How it works</h2>
-  <div class="grid c3">
-    <div class="card"><h2>1 · Separate</h2><p>BS-RoFormer plus HT-Demucs FT ensemble lift the vocal out of the mix. The instrumental is discarded. Denoise and de-reverb polish what remains.</p></div>
-    <div class="card"><h2>2 · Re-sing</h2><p>Seed-VC's singing model — or your trained RVC model — converts the vocal into your saved voice. Timing, melody and emotion come from the original singer, untouched.</p></div>
-    <div class="card"><h2>3 · Master</h2><p>The original loudness envelope is restored moment by moment, then de-essing, EQ and loudness mastering. A quality gate checks clipping and pitch contour before delivery.</p></div>
-  </div>
+  <h2 class="section-title reveal">Live from the studio</h2>
+  <p class="section-sub reveal">Runs refresh in real time. <span class="live-tag"><i></i>live</span></p>
+  <div id="runs"><div class="skel"></div><div class="skel"></div></div>
 
+  <h2 class="section-title reveal">Open, or sealed.</h2>
   <div class="grid c2">
-    <div class="card">
-      <h2>Open or encrypted — your choice, every time</h2>
-      <p><b style="color:var(--text)">Open</b> is the default: voices stored plainly, results delivered as ready MP3/WAV. <b style="color:var(--text)">Encrypted</b> wraps voices and results in AES-256 behind your passphrase. Encrypted unlocks the moment the <span class="mono">VOICE_PASSPHRASE</span> secret exists — the studio checks live and enables it automatically.</p>
-      <p style="margin-top:10px" data-mode-note class="hint"></p>
-    </div>
-    <div class="card">
-      <h2>First time here?</h2>
-      <p>Connect a GitHub token in Settings so the studio can run conversions for you. Then add your voice, pick a song, and watch it happen live.</p>
-      <div style="margin-top:14px"><a class="btn small" href="settings.html">Connect token</a></div>
-    </div>
+    <div class="card reveal"><h2>Open <span class="pill gold" style="margin-left:6px">default</span></h2><p>Voices and finished songs flow plainly. Zero setup, instant downloads. On this public studio, open material is visible to anyone.</p></div>
+    <div class="card reveal"><h2>Encrypted <span class="pill" style="margin-left:6px">AES-256</span></h2><p data-mode-note>Voices and results are sealed behind your passphrase. Encrypted options unlock automatically once the secret exists.</p></div>
   </div>
 </main>
 
-<footer>Song Voice Swap · runs on GitHub Actions · voices you own or hold permission for, songs you hold rights to process.</footer>
+<footer><div class="serif">SingCover</div>Every song. Your voice. Only clone voices you own or hold permission for.</footer>
 <nav class="bottomnav">
   <a href="index.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
   <a href="convert.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
@@ -71,28 +75,21 @@
 <div id="toasts"></div>
 <script src="assets/api.js"></script>
 <script>
-async function refresh() {
+const words = ["vocal separation","voice cloning","mic studio","RVC training","AES-256 vault","natural ambience","studio mastering","quality gate"];
+document.getElementById("marquee").innerHTML = [...words, ...words].map(w => `<span><b>✦</b> ${w}</span>`).join("");
+initHeroWave("wave"); initReveals();
+async function load() {
   try {
     const [voices, runs] = await Promise.all([getVoices(), getRuns(8)]);
-    document.getElementById("st-voices").textContent = voices.length;
-    const all = await getRuns(100);
-    document.getElementById("st-runs").textContent = all.length;
-    document.getElementById("st-active").textContent = all.filter(r => r.status !== "completed").length;
-    const box = document.getElementById("live-runs");
-    if (!runs.length) { box.innerHTML = '<div class="empty">No runs yet. Your first conversion will appear here live.</div>'; return; }
-    box.innerHTML = runs.map(r => `
-      <div class="run-row">
-        <div class="run-main">
-          <div class="run-title">${r.name} <span class="run-meta">#${r.run_number}</span></div>
-          <div class="run-meta">${ago(r.created_at)} · ${elapsed(r)}${r.status !== "completed" ? " elapsed" : ""}</div>
-        </div>
-        ${runPill(r)}
-        <a class="btn small ghost" href="${r.html_url}" target="_blank" rel="noopener">Open</a>
-      </div>`).join("");
-  } catch (e) { toast("Live refresh failed: " + e.message, "err"); }
+    document.getElementById("stat-voices").textContent = voices.length;
+    document.getElementById("stat-runs").textContent = runs.length;
+    document.getElementById("stat-active").textContent = runs.filter(r => r.status !== "completed").length;
+    document.getElementById("runs").innerHTML = runs.length ? runs.map(r => runRow(r)).join("")
+      : `<div class="empty">No runs yet. Your first conversion will appear here, live.</div>`;
+  } catch (e) { document.getElementById("runs").innerHTML = `<div class="empty">${e.message}</div>`; }
 }
-refresh(); refreshModeAvailability();
-setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+load(); setInterval(load, 10000);
+refreshModeAvailability();
 </script>
 </body>
 </html>

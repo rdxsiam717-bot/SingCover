@@ -3,60 +3,107 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Voices — Song Voice Swap</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<title>Voices — SingCover</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d9a441'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 <nav class="topnav">
-  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Song&nbsp;<em>Voice Swap</em></a>
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#141005" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Sing<em>Cover</em></a>
   <div class="navlinks">
     <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="voices.html" class="active">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
   </div>
   <div class="conn-pill" id="conn-pill"></div>
 </nav>
 
+<header class="page-head">
+  <span class="eyebrow">Voices</span>
+  <h1>Your voice, <span class="grad">on record.</span></h1>
+  <p class="lede">Step up to the mic and read the lines — SingCover builds your clone from your own voice, no files needed. Or upload a sample. Every session deepens the clone and feeds premium RVC training.</p>
+</header>
+
 <main class="wrap">
-  <section class="hero">
-    <span class="eyebrow">Voices</span>
-    <h1>Your saved <span class="grad">voices</span></h1>
-    <p class="lede">Each voice is stored permanently under the name you give it — until you rename or remove it. Open storage is the default; encrypted storage seals the voice behind your passphrase.</p>
+  <div class="tabs">
+    <button class="tab sel" id="tab-mic">Record with mic</button>
+    <button class="tab" id="tab-upload">Upload a sample</button>
+  </div>
+
+  <!-- MIC STUDIO -->
+  <section id="panel-mic">
+    <div class="card" style="margin-bottom:16px">
+      <div class="row">
+        <div><label class="f">Voice name</label><input type="text" id="mic-name" placeholder="e.g. My Voice"></div>
+        <div><label class="f">Storage mode</label>
+          <div class="mode-toggle" id="mic-mode">
+            <button type="button" class="mode-opt sel" data-mode="open"><b>Open</b><span>Stored plainly. Default.</span></button>
+            <button type="button" class="mode-opt" data-mode="encrypted" data-mode-encrypted><b>Encrypted</b><span>Sealed in your browser before upload.</span><span class="lock" data-mode-lock>Checking secret…</span></button>
+          </div>
+        </div>
+      </div>
+      <div id="mic-pass-wrap" style="display:none">
+        <label class="f">Your passphrase (encrypts in this browser, never stored)</label>
+        <input type="password" id="mic-pass" placeholder="Same passphrase as your VOICE_PASSPHRASE secret">
+      </div>
+      <label style="display:flex;gap:10px;margin-top:16px;align-items:flex-start;font-size:.9rem;color:var(--muted)">
+        <input type="checkbox" id="mic-consent" style="margin-top:4px"> This is my own voice, or I hold explicit permission to clone it.
+      </label>
+    </div>
+
+    <div class="mic-stage">
+      <div class="prompt-kicker" id="prompt-kicker">Line 1 of 12 · Speak</div>
+      <div class="prompt-text" id="prompt-text"></div>
+      <div class="prompt-dir" id="prompt-dir"></div>
+      <canvas id="mic-wave"></canvas>
+      <div class="mic-controls">
+        <span class="rec-dot" id="rec-dot"></span>
+        <button class="btn rec" id="btn-rec">● Record</button>
+        <span class="mic-timer" id="mic-timer">0.0s</span>
+        <button class="btn ghost" id="btn-prev">← Prev</button>
+        <button class="btn ghost" id="btn-next">Next →</button>
+      </div>
+      <audio id="mic-playback" controls style="display:none"></audio>
+      <div class="prompt-dots" id="prompt-dots"></div>
+      <div style="margin-top:20px">
+        <div style="display:flex;justify-content:space-between;font-size:.85rem;color:var(--muted)"><span>Session length</span><span id="session-len">0s recorded · 90s for a strong clone</span></div>
+        <div class="progress-track"><div class="progress-fill" id="session-fill"></div></div>
+      </div>
+      <button class="btn block" id="btn-save-voice" style="margin-top:20px" disabled>Build my voice clone</button>
+      <p class="hint" style="text-align:center">Record at least 30 seconds to build. Around 90 seconds makes a strong clone. Sessions accumulate toward 10 minutes for premium RVC training.</p>
+    </div>
+    <div id="mic-watch" style="margin-top:16px"></div>
   </section>
 
-  <div id="voice-grid" class="grid c3"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
-
-  <h2 class="section-title">Add a voice</h2>
-  <p class="section-sub">30–60 seconds of clean voice is enough to start. Singing samples clone singing best — include some high and low notes.</p>
-  <div class="card" style="max-width:720px">
-    <label class="f">Voice name</label>
-    <input type="text" id="v-name" placeholder="e.g. My Voice">
-    <label class="f">Sample URL (direct audio link)</label>
-    <input type="url" id="v-url" placeholder="https://…/voice.wav">
-    <label class="f">…or upload a sample file</label>
-    <label class="drop" id="v-drop">
-      <input type="file" id="v-file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg">
-      <span id="v-drop-label">Drop your voice sample here or <b>tap to choose</b></span>
-    </label>
-    <label class="f">Storage mode</label>
-    <div class="mode-toggle" id="storage-mode">
-      <button type="button" class="mode-opt sel" data-mode="open"><b>Open</b><span>Stored plainly in the repo. Anyone can see the reference.</span></button>
-      <button type="button" class="mode-opt" data-mode="encrypted" data-mode-encrypted disabled><b>Encrypted</b><span>AES-256 sealed. Only your passphrase opens it.</span><span class="lock"></span></button>
+  <!-- UPLOAD -->
+  <section id="panel-upload" style="display:none">
+    <div class="card">
+      <h2>Add a voice from a file</h2>
+      <p>30–60 seconds of clean, dry voice works best. The sample joins the voice's training dataset and refreshes its clone reference.</p>
+      <label class="f">Voice name</label>
+      <input type="text" id="v-name" placeholder="e.g. My Voice">
+      <label class="f">Sample URL (preferred)</label>
+      <input type="url" id="v-url" placeholder="https://…/voice.wav">
+      <label class="f">Or upload a file</label>
+      <div class="drop" id="v-drop">Drop a voice sample here or <b>browse</b><input type="file" id="v-file" accept="audio/*"></div>
+      <p class="hint">Uploaded files land in inputs/voices/ of the public repo. Prefer a URL for private material.</p>
+      <label class="f">Storage mode</label>
+      <div class="mode-toggle" id="v-mode">
+        <button type="button" class="mode-opt sel" data-mode="open"><b>Open</b><span>Stored plainly. Default.</span></button>
+        <button type="button" class="mode-opt" data-mode="encrypted" data-mode-encrypted><b>Encrypted</b><span>AES-256 sealed in the repo.</span><span class="lock" data-mode-lock>Checking secret…</span></button>
+      </div>
+      <label style="display:flex;gap:10px;margin-top:16px;align-items:flex-start;font-size:.9rem;color:var(--muted)">
+        <input type="checkbox" id="v-consent" style="margin-top:4px"> This is my own voice, or I hold explicit permission to clone it.
+      </label>
+      <button class="btn block" id="v-add" style="margin-top:18px">Save voice</button>
+      <div id="v-watch" style="margin-top:14px"></div>
     </div>
-    <p class="hint" data-mode-note></p>
-    <label style="display:flex;gap:10px;align-items:flex-start;margin-top:16px;cursor:pointer">
-      <input type="checkbox" id="v-consent" style="width:18px;height:18px;margin-top:2px;accent-color:var(--violet)">
-      <span style="font-size:.92rem;color:var(--muted)">This is my own voice, or I hold explicit permission to clone it.</span>
-    </label>
-    <div style="margin-top:18px"><button class="btn block" id="v-go">Save voice permanently</button></div>
-  </div>
+  </section>
 
-  <h2 class="section-title">Premium identity: train RVC</h2>
-  <div class="card" style="max-width:720px">
-    <p>Seed-VC works instantly from a short sample. For the most stable identity across a whole song, train an RVC model on 10–30 minutes of clean voice using the free GPU notebook in the repo (<span class="mono">notebooks/train_rvc_kaggle.ipynb</span>), then place <span class="mono">model.pth</span> and <span class="mono">added.index</span> in the voice's <span class="mono">rvc/</span> folder. Conversions pick it up automatically.</p>
-  </div>
+  <h2 class="section-title">Saved voices</h2>
+  <p class="section-sub">Permanent until you remove them. <span class="live-tag"><i></i>live</span></p>
+  <div id="voices" class="grid c3"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
 </main>
 
-<footer>Voices stay until you remove them. Removal is permanent — the reference and any model are deleted from the repo.</footer>
+<footer><div class="serif">SingCover</div>Your voice stays yours. Remove it any time.</footer>
 <nav class="bottomnav">
   <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
   <a href="convert.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
@@ -67,68 +114,196 @@
 <div id="toasts"></div>
 <script src="assets/api.js"></script>
 <script>
-initModeToggle("storage-mode");
-initDrop("v-drop", "v-file", "v-drop-label");
+initReveals();
+const micMode = bindModeToggle("mic-mode"), vMode = bindModeToggle("v-mode");
 refreshModeAvailability();
+document.getElementById("mic-mode").addEventListener("click", () => {
+  document.getElementById("mic-pass-wrap").style.display = micMode.get() === "encrypted" ? "block" : "none";
+});
+const tabMic = document.getElementById("tab-mic"), tabUp = document.getElementById("tab-upload");
+tabMic.onclick = () => { tabMic.classList.add("sel"); tabUp.classList.remove("sel"); document.getElementById("panel-mic").style.display = ""; document.getElementById("panel-upload").style.display = "none"; };
+tabUp.onclick = () => { tabUp.classList.add("sel"); tabMic.classList.remove("sel"); document.getElementById("panel-upload").style.display = ""; document.getElementById("panel-mic").style.display = "none"; };
 
-async function loadVoices() {
-  const grid = document.getElementById("voice-grid");
-  const voices = await getVoices();
-  if (!voices.length) {
-    grid.innerHTML = '<div class="empty" style="grid-column:1/-1">No voices saved yet. Add your first one below — it takes under a minute.</div>';
-    return;
-  }
-  grid.innerHTML = voices.map(v => `
-    <div class="card voice-card">
-      <div class="avatar">${(v.name || "?").trim().charAt(0).toUpperCase()}</div>
-      <h2>${v.name}</h2>
-      <p>Saved ${v.created || ""} · ${v.reference_seconds || "?"}s reference</p>
-      <div class="row" style="margin-top:12px;gap:8px">
-        ${v.encrypted ? '<span class="pill violet">🔒 encrypted</span>' : '<span class="pill cyan">open</span>'}
-        ${v.rvc_trained ? '<span class="pill green">RVC trained</span>' : '<span class="pill">Seed-VC</span>'}
-      </div>
-      <div class="row" style="margin-top:16px">
-        <button class="btn small ghost" onclick="renameVoice('${v.name.replace(/'/g, "\\'")}')">Rename</button>
-        <button class="btn small danger" onclick="removeVoice('${v.name.replace(/'/g, "\\'")}')">Remove</button>
-      </div>
-    </div>`).join("");
+/* ---------- Mic studio ---------- */
+const PROMPTS = [
+  { kind: "Speak", text: "The quick brown fox jumps over the lazy dog, again and again.", dir: "Clear and natural, like talking to a friend." },
+  { kind: "Speak", text: "She sells seashells by the seashore, and the shells she sells are surely seashells.", dir: "Crisp consonants. Take your time." },
+  { kind: "Speak", text: "I remember the evening we laughed until the stars came out, and nobody wanted the night to end.", dir: "Warm and smiling." },
+  { kind: "Speak", text: "Wait. Listen carefully. Something is about to change, and I need you to be ready.", dir: "Serious and low, with pauses." },
+  { kind: "Speak", text: "This is the best day I have had in years! Everything finally feels possible again.", dir: "Joyful and energetic." },
+  { kind: "Speak", text: "In a quiet room, at the edge of the city, an old piano waited for someone to play it.", dir: "Soft storytelling voice." },
+  { kind: "Sing", text: "Hold the light a little longer, let the morning find us here.", dir: "Sing it at a comfortable pitch." },
+  { kind: "Sing", text: "Hold the light a little longer, let the morning find us here.", dir: "Sing it higher this time, bright and open." },
+  { kind: "Sing", text: "Hold the light a little longer, let the morning find us here.", dir: "Sing it lower, warm and close, almost a whisper." },
+  { kind: "Sing", text: "Ahhh…", dir: "One steady comfortable note, about five seconds." },
+  { kind: "Sing", text: "Oooh…", dir: "Slide gently from low to high on one breath." },
+  { kind: "Free", text: "Your own words.", dir: "Talk or sing anything for twenty seconds. Your favourite line, your own story." }
+];
+let cur = 0, recordings = new Array(PROMPTS.length).fill(null), durations = new Array(PROMPTS.length).fill(0);
+let stream = null, recorder = null, chunks = [], recStart = 0, timerInt = null, analyser = null, rafId = null;
+const waveC = document.getElementById("mic-wave"), wctx = waveC.getContext("2d");
+
+function paintPrompt() {
+  const p = PROMPTS[cur];
+  document.getElementById("prompt-kicker").textContent = `Line ${cur + 1} of ${PROMPTS.length} · ${p.kind}`;
+  document.getElementById("prompt-text").textContent = p.text;
+  document.getElementById("prompt-dir").textContent = p.dir;
+  document.getElementById("prompt-dots").innerHTML = PROMPTS.map((_, i) =>
+    `<button class="pdot ${recordings[i] ? "done" : ""} ${i === cur ? "cur" : ""}" data-i="${i}" aria-label="Line ${i + 1}"></button>`).join("");
+  document.querySelectorAll(".pdot").forEach(d => d.onclick = () => { cur = +d.dataset.i; paintPrompt(); });
+  const pb = document.getElementById("mic-playback");
+  if (recordings[cur]) { pb.src = URL.createObjectURL(recordings[cur]); pb.style.display = ""; } else pb.style.display = "none";
+  document.getElementById("mic-timer").textContent = durations[cur] ? durations[cur].toFixed(1) + "s" : "0.0s";
+  const total = durations.reduce((a, b) => a + b, 0);
+  document.getElementById("session-len").textContent = `${total.toFixed(0)}s recorded · 90s for a strong clone`;
+  document.getElementById("session-fill").style.width = Math.min(100, total / 90 * 100) + "%";
+  document.getElementById("btn-save-voice").disabled = total < 30;
 }
-loadVoices();
-setInterval(() => { if (!document.hidden) loadVoices(); }, 20000);
+function drawWave() {
+  const r = waveC.getBoundingClientRect(); waveC.width = r.width * devicePixelRatio; waveC.height = r.height * devicePixelRatio;
+  const W = waveC.width, H = waveC.height; wctx.clearRect(0, 0, W, H);
+  const bars = 64, bw = W / bars; let data = null;
+  if (analyser) { data = new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(data); }
+  for (let i = 0; i < bars; i++) {
+    const v = data ? data[Math.floor(i / bars * data.length * .7)] / 255 : .06 + .03 * Math.sin(i * .5 + Date.now() / 600);
+    const h = Math.max(4, v * H * .95);
+    const g = wctx.createLinearGradient(0, H / 2 - h / 2, 0, H / 2 + h / 2);
+    g.addColorStop(0, "#f7e08b"); g.addColorStop(1, "#8a5a12"); wctx.fillStyle = g;
+    const w = Math.max(2, bw * .5);
+    wctx.beginPath(); wctx.roundRect(i * bw + (bw - w) / 2, H / 2 - h / 2, w, h, w / 2); wctx.fill();
+  }
+  rafId = requestAnimationFrame(drawWave);
+}
+drawWave();
 
+async function toggleRec() {
+  const btn = document.getElementById("btn-rec");
+  if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+  try {
+    if (!stream) {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const AC = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = AC.createAnalyser(); analyser.fftSize = 256;
+      AC.createMediaStreamSource(stream).connect(analyser);
+    }
+  } catch (e) { return toast("Microphone access was blocked. Allow mic permission and try again.", "err"); }
+  chunks = [];
+  const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", ""].find(m => !m || MediaRecorder.isTypeSupported(m));
+  recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    clearInterval(timerInt);
+    document.getElementById("rec-dot").classList.remove("live");
+    btn.textContent = "● Record";
+    recordings[cur] = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+    durations[cur] = (Date.now() - recStart) / 1000;
+    paintPrompt();
+    if (cur < PROMPTS.length - 1) { cur++; paintPrompt(); }
+  };
+  recorder.start(); recStart = Date.now();
+  document.getElementById("rec-dot").classList.add("live");
+  btn.textContent = "■ Stop";
+  timerInt = setInterval(() => document.getElementById("mic-timer").textContent = ((Date.now() - recStart) / 1000).toFixed(1) + "s", 100);
+}
+document.getElementById("btn-rec").onclick = toggleRec;
+document.getElementById("btn-prev").onclick = () => { cur = Math.max(0, cur - 1); paintPrompt(); };
+document.getElementById("btn-next").onclick = () => { cur = Math.min(PROMPTS.length - 1, cur + 1); paintPrompt(); };
+paintPrompt();
+
+document.getElementById("btn-save-voice").onclick = async () => {
+  const name = document.getElementById("mic-name").value.trim();
+  if (!name) return toast("Name your voice first.", "err");
+  if (!document.getElementById("mic-consent").checked) return toast("Please confirm this voice is yours to clone.", "err");
+  if (!token()) return toast("Connect your GitHub token in Settings first.", "err");
+  const blobs = recordings.filter(Boolean);
+  const btn = document.getElementById("btn-save-voice");
+  btn.disabled = true; btn.textContent = "Building your clone…";
+  try {
+    const wav = await mergeRecordings(blobs);
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
+    let path, payload = wav;
+    if (micMode.get() === "encrypted") {
+      const pass = document.getElementById("mic-pass").value;
+      if (!pass) throw new Error("Enter your passphrase so the recording can be sealed in your browser.");
+      payload = await encryptOpenSSL(wav, pass);
+      path = `inputs/voices/${slug}-mic-${stamp}.wav.enc`;
+    } else path = `inputs/voices/${slug}-mic-${stamp}.wav`;
+    await uploadBytesToRepo(path, payload, `Mic session: ${name}`);
+    await dispatch("add-voice.yml", { voice_name: name, sample_path: path, storage_mode: micMode.get(), consent: "yes" });
+    toast("Session sent. Your clone is building in the studio.", "ok");
+    watchLatestRun("mic-watch", "add-voice.yml");
+    recordings = new Array(PROMPTS.length).fill(null); durations = new Array(PROMPTS.length).fill(0); cur = 0; paintPrompt();
+  } catch (e) { toast(e.message, "err"); }
+  btn.disabled = false; btn.textContent = "Build my voice clone";
+};
+
+/* ---------- Upload tab ---------- */
+let vFile = null;
+bindDrop("v-drop", "v-file", f => { vFile = f; });
+document.getElementById("v-add").onclick = async () => {
+  const name = document.getElementById("v-name").value.trim();
+  if (!name) return toast("Name the voice first.", "err");
+  if (!document.getElementById("v-consent").checked) return toast("Please confirm consent for this voice.", "err");
+  if (!token()) return toast("Connect your GitHub token in Settings first.", "err");
+  const btn = document.getElementById("v-add"); btn.disabled = true;
+  try {
+    let path = "";
+    if (vFile) { path = `inputs/voices/${vFile.name}`; await uploadFileToRepo(path, vFile, `Voice sample: ${name}`); }
+    await dispatch("add-voice.yml", { voice_name: name, sample_url: document.getElementById("v-url").value.trim(), sample_path: path, storage_mode: vMode.get(), consent: "yes" });
+    toast("Voice save started.", "ok"); watchLatestRun("v-watch", "add-voice.yml");
+  } catch (e) { toast(e.message, "err"); }
+  btn.disabled = false;
+};
+
+/* ---------- Saved voices ---------- */
+async function loadVoices() {
+  const box = document.getElementById("voices");
+  try {
+    const voices = await getVoices();
+    box.innerHTML = voices.length ? voices.map(v => {
+      const ds = v.dataset_seconds || v.reference_seconds || 0;
+      const pct = Math.min(100, ds / 600 * 100);
+      return `<div class="card voice-card">
+        <div class="avatar">${(v.name || "?").slice(0, 1).toUpperCase()}</div>
+        <h2>${v.name}</h2>
+        <p>${v.rvc_trained ? "Premium RVC model trained" : "Instant Seed-VC clone"} · ${v.sessions || 1} session(s)</p>
+        <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
+          ${v.encrypted ? '<span class="pill gold">encrypted</span>' : '<span class="pill">open</span>'}
+          ${v.rvc_trained ? '<span class="pill green">RVC trained</span>' : '<span class="pill">instant clone</span>'}
+        </div>
+        <div style="margin-top:14px;font-size:.84rem;color:var(--muted)">Training data ${Math.round(ds)}s of 600s</div>
+        <div class="dataset-bar"><div class="dataset-fill" style="width:${pct}%"></div></div>
+        <div class="row" style="margin-top:16px">
+          <button class="btn small" onclick="trainVoice('${v.name.replace(/'/g, "")}')">Train RVC</button>
+          <button class="btn small ghost" onclick="renameVoice('${v.name.replace(/'/g, "")}')">Rename</button>
+          <button class="btn small danger" onclick="removeVoice('${v.name.replace(/'/g, "")}')">Remove</button>
+        </div>
+        <div id="watch-${v.slug}" style="margin-top:10px"></div>
+      </div>`;
+    }).join("") : `<div class="empty" style="grid-column:1/-1">No voices yet. Record your first one above — it takes about ninety seconds.</div>`;
+  } catch (e) { box.innerHTML = `<div class="empty" style="grid-column:1/-1">${e.message}</div>`; }
+}
+async function trainVoice(name) {
+  if (!token()) return toast("Connect your token in Settings first.", "err");
+  try {
+    await dispatch("train-rvc.yml", { voice: name, epochs: "100" });
+    toast(`RVC training started for ${name}. CPU training is slow and resumes across runs.`, "ok");
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    watchLatestRun("watch-" + slug, "train-rvc.yml");
+  } catch (e) { toast(e.message, "err"); }
+}
 async function renameVoice(name) {
-  const nn = prompt("New name for this voice:", name);
-  if (!nn || nn === name) return;
-  try { await dispatch(WORKFLOWS.manage, { action: "rename", voice_name: name, new_name: nn }); toast("Rename started. The list refreshes automatically.", "ok"); }
+  const nn = prompt(`New name for "${name}"`, name); if (!nn || nn === name) return;
+  try { await dispatch("manage-voices.yml", { action: "rename", voice: name, new_name: nn }); toast("Rename started.", "ok"); setTimeout(loadVoices, 8000); }
   catch (e) { toast(e.message, "err"); }
 }
 async function removeVoice(name) {
-  if (!confirm(`Remove "${name}" permanently? Its reference and model will be deleted.`)) return;
-  try { await dispatch(WORKFLOWS.manage, { action: "remove", voice_name: name, new_name: "" }); toast("Removal started.", "ok"); }
+  if (!confirm(`Remove voice "${name}" permanently?`)) return;
+  try { await dispatch("manage-voices.yml", { action: "remove", voice: name }); toast("Removal started.", "ok"); setTimeout(loadVoices, 8000); }
   catch (e) { toast(e.message, "err"); }
 }
-
-document.getElementById("v-go").addEventListener("click", async () => {
-  const btn = document.getElementById("v-go");
-  const name = document.getElementById("v-name").value.trim();
-  const url = document.getElementById("v-url").value.trim();
-  const file = document.getElementById("v-file").files[0];
-  if (!name) return toast("Give the voice a name.", "err");
-  if (!url && !file) return toast("Add a sample URL or upload a file.", "err");
-  if (!document.getElementById("v-consent").checked) return toast("Confirm the consent box first.", "err");
-  btn.disabled = true; btn.textContent = "Saving…";
-  try {
-    const inputs = { voice_name: name, storage_mode: modeValue("storage-mode"), consent: "yes", sample_path: "", sample_url: "" };
-    if (file) {
-      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-      inputs.sample_path = await uploadFileToRepo("inputs/voices/" + safe, file, "Upload voice sample");
-    } else inputs.sample_url = url;
-    await dispatch(WORKFLOWS.addVoice, inputs);
-    toast(`Saving "${name}". Watch it land on the Runs page.`, "ok");
-    setTimeout(loadVoices, 15000);
-  } catch (e) { toast(e.message, "err"); }
-  btn.disabled = false; btn.textContent = "Save voice permanently";
-});
+loadVoices(); setInterval(loadVoices, 20000);
 </script>
 </body>
 </html>
