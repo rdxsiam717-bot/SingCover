@@ -1,7 +1,7 @@
 /* Song Voice Swap — GitHub API layer.
    Reads work without a token (public repo). Control actions need a
    fine-grained PAT stored only in this browser's localStorage. */
-const REPO = { owner: "rdxsiam717-bot", name: "song-voice-swap", branch: "main" };
+const REPO = { owner: "rdxsiam717-bot", name: "SingCover", branch: "main" };
 const API = "https://api.github.com";
 const WORKFLOWS = { convert: "convert-song.yml", addVoice: "add-voice.yml", manage: "manage-voices.yml" };
 
@@ -168,3 +168,86 @@ function initDrop(zoneId, inputId, labelId) {
 }
 
 document.addEventListener("DOMContentLoaded", () => { paintConn(); });
+
+/* ---------- Cinematic helpers ---------- */
+function initReveals() {
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
+  document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+}
+function initHeroWave(canvasId) {
+  const c = document.getElementById(canvasId); if (!c) return;
+  const ctx = c.getContext("2d"); let t = 0;
+  function size() { const r = c.getBoundingClientRect(); c.width = r.width * devicePixelRatio; c.height = r.height * devicePixelRatio; }
+  size(); addEventListener("resize", size);
+  (function frame() {
+    t += .016; const W = c.width, H = c.height; ctx.clearRect(0, 0, W, H);
+    const bars = 72, bw = W / bars;
+    for (let i = 0; i < bars; i++) {
+      const x = i / bars;
+      const env = Math.sin(x * Math.PI) ** 1.4;
+      const h = (Math.abs(Math.sin(i * .55 + t * 2.1)) * .55 + Math.abs(Math.sin(i * .21 - t * 1.3)) * .3 + .12) * env * H * .92;
+      const g = ctx.createLinearGradient(0, H / 2 - h / 2, 0, H / 2 + h / 2);
+      g.addColorStop(0, "#f7e08b"); g.addColorStop(.5, "#d9a441"); g.addColorStop(1, "#8a5a12");
+      ctx.fillStyle = g;
+      const w = Math.max(2, bw * .52), bx = i * bw + (bw - w) / 2, by = H / 2 - h / 2;
+      ctx.beginPath(); ctx.roundRect(bx, by, w, h, w / 2); ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  })();
+}
+
+/* ---------- OpenSSL-compatible encryption (AES-256-CBC, PBKDF2 200k, Salted__) ---------- */
+async function encryptOpenSSL(arrayBuffer, passphrase) {
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(8));
+  const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 200000, hash: "SHA-256" }, keyMaterial, 384));
+  const key = await crypto.subtle.importKey("raw", bits.slice(0, 32), { name: "AES-CBC" }, false, ["encrypt"]);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv: bits.slice(32, 48) }, key, arrayBuffer));
+  const out = new Uint8Array(16 + cipher.length);
+  out.set(enc.encode("Salted__"), 0); out.set(salt, 8); out.set(cipher, 16);
+  return out.buffer;
+}
+function bufferToBase64(buf) {
+  const bytes = new Uint8Array(buf); let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function uploadBytesToRepo(path, arrayBuffer, message) {
+  let sha;
+  try { const cur = await gh(`/repos/${REPO.owner}/${REPO.name}/contents/${path}?ref=${REPO.branch}`); sha = cur.sha; } catch (e) { /* new file */ }
+  return gh(`/repos/${REPO.owner}/${REPO.name}/contents/${path}`, {
+    method: "PUT",
+    body: JSON.stringify({ message, content: bufferToBase64(arrayBuffer), branch: REPO.branch, ...(sha ? { sha } : {}) })
+  });
+}
+
+/* ---------- WAV encode + recording merge (mic studio) ---------- */
+function encodeWav(samples, sampleRate) {
+  const n = samples.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const wstr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  wstr(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); wstr(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); wstr(36, "data"); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i * 2, s * 32767, true); }
+  return buf;
+}
+async function mergeRecordings(blobs, targetRate = 44100, gapSec = .45) {
+  const AC = new (window.AudioContext || window.webkitAudioContext)();
+  const parts = [];
+  for (const b of blobs) {
+    const ab = await b.arrayBuffer();
+    const decoded = await AC.decodeAudioData(ab);
+    const off = new OfflineAudioContext(1, Math.ceil(decoded.duration * targetRate), targetRate);
+    const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start();
+    const rendered = await off.startRendering();
+    parts.push(rendered.getChannelData(0));
+  }
+  await AC.close();
+  const gap = new Float32Array(Math.round(gapSec * targetRate));
+  const total = parts.reduce((a, p) => a + p.length, 0) + gap.length * Math.max(0, parts.length - 1);
+  const merged = new Float32Array(total); let o = 0;
+  parts.forEach((p, i) => { merged.set(p, o); o += p.length; if (i < parts.length - 1) { merged.set(gap, o); o += gap.length; } });
+  return encodeWav(merged, targetRate);
+}
