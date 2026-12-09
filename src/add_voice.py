@@ -23,6 +23,9 @@ def main():
     ap.add_argument("--consent", required=True,
                     help="must be 'yes': you own this voice or have permission")
     ap.add_argument("--notes", default="")
+    ap.add_argument("--encrypt", action="store_true",
+                    help="store the voice AES-256 encrypted (needs VOICE_PASSPHRASE). "
+                         "Default is open storage.")
     args = ap.parse_args()
     if args.consent.lower() != "yes":
         sys.exit("Consent confirmation required: only add voices you own or may use.")
@@ -56,9 +59,13 @@ def main():
     sf.write(str(vdir / "reference.wav"), ref, sr)
     cleaned.unlink(missing_ok=True)
 
-    # Public-repo safety: encrypt the reference, never commit it in plain form
+    # Storage mode: open by default; encrypted only when requested.
     encrypted = False
-    if os.environ.get("VOICE_PASSPHRASE"):
+    if args.encrypt:
+        if not os.environ.get("VOICE_PASSPHRASE"):
+            sys.exit("Encrypted storage needs the VOICE_PASSPHRASE secret. "
+                     "Set it in Settings -> Secrets and variables -> Actions, "
+                     "or choose open storage.")
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from voice_vault import encrypt_file
         encrypt_file(vdir / "reference.wav")
