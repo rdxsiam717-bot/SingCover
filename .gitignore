@@ -1,0 +1,15 @@
+work/
+outputs/*
+!outputs/.gitkeep
+__pycache__/
+*.pyc
+.cache/
+# Public repo: personal media is never committed in plain form
+inputs/songs/*
+!inputs/songs/.gitkeep
+inputs/voices/*
+!inputs/voices/.gitkeep
+voices/**/*.wav
+voices/**/*.pth
+voices/**/*.index
+voices/**/*.mp3

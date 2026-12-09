@@ -1,0 +1,9 @@
+audio-separator[cpu]>=0.30
+demucs>=4.0
+librosa>=0.10
+soundfile>=0.12
+numpy>=1.26
+torch>=2.2
+torchaudio>=2.2
+# RVC inference (only needed when a voice has a trained RVC model)
+# applio  # install per docs/VOICES.md; kept optional so Seed-VC runs stay light
