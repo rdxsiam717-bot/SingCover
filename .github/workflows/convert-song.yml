@@ -12,6 +12,11 @@ on:
       voice:
         description: "Saved voice name (see voices/index.json)"
         required: true
+      output_mode:
+        description: "Result delivery. Encrypted needs the VOICE_PASSPHRASE secret."
+        type: choice
+        options: [open, encrypted]
+        default: open
       engine:
         description: "Conversion engine"
         type: choice
@@ -39,6 +44,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
+      - name: Validate output mode
+        env:
+          VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+        run: |
+          if [ "${{ inputs.output_mode }}" = "encrypted" ] && [ -z "$VOICE_PASSPHRASE" ]; then
+            echo "::error::Encrypted output is unavailable until the VOICE_PASSPHRASE secret is set."
+            echo "### Encrypted output unavailable" >> "$GITHUB_STEP_SUMMARY"
+            echo "Set the VOICE_PASSPHRASE secret (Settings -> Secrets and variables -> Actions), then re-run. Or choose open output." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Output mode: ${{ inputs.output_mode }}"
       - uses: actions/checkout@v4
         with:
           lfs: true
@@ -70,10 +86,12 @@ jobs:
         env:
           VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
         run: |
+          ENCRYPT_FLAG=""
+          if [ "${{ inputs.output_mode }}" = "encrypted" ]; then ENCRYPT_FLAG="--encrypt-output"; fi
           python src/pipeline.py --song "$SONG" --voice "${{ inputs.voice }}" \
             --engine "${{ inputs.engine }}" --ambience "${{ inputs.ambience }}" \
             --pitch-shift "${{ inputs.pitch_shift }}" --quality "${{ inputs.quality }}" \
-            --encrypt-output --out outputs/
+            $ENCRYPT_FLAG --out outputs/
       - name: Upload result
         uses: actions/upload-artifact@v4
         with:

@@ -12,6 +12,11 @@ on:
       sample_url:
         description: "Direct download URL of a clean voice sample (30s+ ideal)"
         required: false
+      storage_mode:
+        description: "How to store this voice. Encrypted needs the VOICE_PASSPHRASE secret."
+        type: choice
+        options: [open, encrypted]
+        default: open
       consent:
         description: "Type yes: this is my own voice, or I have explicit permission to clone it"
         required: true
@@ -23,6 +28,17 @@ jobs:
   add-voice:
     runs-on: ubuntu-latest
     steps:
+      - name: Validate storage mode
+        env:
+          VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+        run: |
+          if [ "${{ inputs.storage_mode }}" = "encrypted" ] && [ -z "$VOICE_PASSPHRASE" ]; then
+            echo "::error::Encrypted storage is unavailable until the VOICE_PASSPHRASE secret is set."
+            echo "### Encrypted storage unavailable" >> "$GITHUB_STEP_SUMMARY"
+            echo "Set the VOICE_PASSPHRASE secret (Settings -> Secrets and variables -> Actions), then re-run. Or choose open storage." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Storage mode: ${{ inputs.storage_mode }}"
       - uses: actions/checkout@v4
         with:
           lfs: true
@@ -42,22 +58,20 @@ jobs:
           else
             echo "SAMPLE=${{ inputs.sample_path }}" >> "$GITHUB_ENV"
           fi
-      - name: Save voice (encrypted for this public repo)
+      - name: Save voice
         env:
           VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
         run: |
-          if [ -z "$VOICE_PASSPHRASE" ]; then
-            echo "VOICE_PASSPHRASE secret is missing. Add it in Settings -> Secrets and variables -> Actions, then re-run."
-            exit 1
-          fi
+          ENCRYPT_FLAG=""
+          if [ "${{ inputs.storage_mode }}" = "encrypted" ]; then ENCRYPT_FLAG="--encrypt"; fi
           python src/add_voice.py --name "${{ inputs.voice_name }}" \
-            --sample "$SAMPLE" --consent "${{ inputs.consent }}"
+            --sample "$SAMPLE" --consent "${{ inputs.consent }}" $ENCRYPT_FLAG
           rm -f inputs/voices/sample_input
       - name: Commit voice permanently
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git lfs install
-          git add voices/
-          git commit -m "Add voice: ${{ inputs.voice_name }}" || echo "nothing to commit"
+          git add -f voices/
+          git commit -m "Add voice: ${{ inputs.voice_name }} (${{ inputs.storage_mode }})" || echo "nothing to commit"
           git push
