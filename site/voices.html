@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Voices — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d9a441'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=4">
 </head>
 <body>
 <nav class="topnav">
@@ -30,6 +30,7 @@
 
   <!-- MIC STUDIO -->
   <section id="panel-mic">
+    <div class="status-line" id="mic-status"><span class="pill amber">checking</span><span>Checking microphone and studio connection…</span></div>
     <div class="card" style="margin-bottom:16px">
       <div class="row">
         <div><label class="f">Voice name</label><input type="text" id="mic-name" placeholder="e.g. My Voice"></div>
@@ -68,6 +69,7 @@
         <div class="progress-track"><div class="progress-fill" id="session-fill"></div></div>
       </div>
       <button class="btn block" id="btn-save-voice" style="margin-top:20px" disabled>Build my voice clone</button>
+      <div class="step-line" id="save-steps"></div>
       <p class="hint" style="text-align:center">Record at least 30 seconds to build. Around 90 seconds makes a strong clone. Sessions accumulate toward 10 minutes for premium RVC training.</p>
     </div>
     <div id="mic-watch" style="margin-top:16px"></div>
@@ -112,7 +114,7 @@
   <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
 </nav>
 <div id="toasts"></div>
-<script src="assets/api.js"></script>
+<script src="assets/api.js?v=4"></script>
 <script>
 initReveals();
 initModeToggle("mic-mode"); initModeToggle("v-mode");
@@ -146,7 +148,8 @@ const waveC = document.getElementById("mic-wave"), wctx = waveC.getContext("2d")
 function paintPrompt() {
   const p = PROMPTS[cur];
   document.getElementById("prompt-kicker").textContent = `Line ${cur + 1} of ${PROMPTS.length} · ${p.kind}`;
-  document.getElementById("prompt-text").textContent = p.text;
+  const pt = document.getElementById("prompt-text");
+  pt.textContent = p.text; pt.classList.remove("swap"); void pt.offsetWidth; pt.classList.add("swap");
   document.getElementById("prompt-dir").textContent = p.dir;
   document.getElementById("prompt-dots").innerHTML = PROMPTS.map((_, i) =>
     `<button class="pdot ${recordings[i] ? "done" : ""} ${i === cur ? "cur" : ""}" data-i="${i}" aria-label="Line ${i + 1}"></button>`).join("");
@@ -187,7 +190,14 @@ async function toggleRec() {
       analyser = AC.createAnalyser(); analyser.fftSize = 256;
       AC.createMediaStreamSource(stream).connect(analyser);
     }
-  } catch (e) { return toast("Microphone access was blocked. Allow mic permission and try again.", "err"); }
+  } catch (e) {
+    const msg = e.name === "NotAllowedError" ? "Microphone permission was denied. Tap the lock/site icon in the address bar, allow Microphone, then tap Record again."
+      : e.name === "NotFoundError" ? "No microphone was found on this device. Connect one, or use the Upload tab."
+      : e.name === "NotReadableError" ? "Your microphone is busy in another app. Close it there, then try again."
+      : "Microphone could not start: " + e.message;
+    paintStatus();
+    return toast(msg, "err");
+  }
   chunks = [];
   const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", ""].find(m => !m || MediaRecorder.isTypeSupported(m));
   recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
@@ -195,14 +205,17 @@ async function toggleRec() {
   recorder.onstop = () => {
     clearInterval(timerInt);
     document.getElementById("rec-dot").classList.remove("live");
+    btn.classList.remove("recording");
     btn.textContent = "● Record";
     recordings[cur] = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
     durations[cur] = (Date.now() - recStart) / 1000;
+    persistSession();
     paintPrompt();
     if (cur < PROMPTS.length - 1) { cur++; paintPrompt(); }
   };
   recorder.start(); recStart = Date.now();
   document.getElementById("rec-dot").classList.add("live");
+  btn.classList.add("recording");
   btn.textContent = "■ Stop";
   timerInt = setInterval(() => document.getElementById("mic-timer").textContent = ((Date.now() - recStart) / 1000).toFixed(1) + "s", 100);
 }
@@ -212,31 +225,69 @@ document.getElementById("btn-next").onclick = () => { cur = Math.min(PROMPTS.len
 paintPrompt();
 try { drawWave(); } catch (e) { /* waveform is decoration; controls already live */ }
 
+async function paintStatus() {
+  const el = document.getElementById("mic-status");
+  let mic = "unknown";
+  try { const perm = await navigator.permissions.query({ name: "microphone" }); mic = perm.state; } catch (e) {}
+  const hasMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+  const parts = [];
+  parts.push(hasMic ? (mic === "denied" ? '<span class="pill red">mic blocked</span><span>Allow microphone access in your browser site settings, then reload.</span>'
+    : '<span class="pill green">mic ready</span><span>Tap Record and read the line.</span>')
+    : '<span class="pill red">mic unsupported</span><span>Use Chrome, Edge, or Safari 14.1+ for mic recording, or use the Upload tab.</span>');
+  parts.push(token() ? '<span class="pill green">studio connected</span>'
+    : '<span class="pill amber">read-only</span><span>Saving needs your token.</span> <button class="btn small" id="status-connect">Connect token</button>');
+  el.innerHTML = parts.join("");
+  const bc = document.getElementById("status-connect");
+  if (bc) bc.onclick = async () => { if (await ensureToken()) paintStatus(); };
+}
+paintStatus();
+(async () => {
+  const saved = await idbLoadSession();
+  if (saved && saved.blobs && saved.blobs.some(Boolean)) {
+    recordings = saved.blobs; durations = saved.durations || durations;
+    if (saved.name) document.getElementById("mic-name").value = saved.name;
+    paintPrompt();
+    toast("Restored your unsaved recording session.", "ok");
+  }
+})();
+function persistSession() {
+  idbSaveSession({ blobs: recordings, durations, name: document.getElementById("mic-name").value });
+}
+
 document.getElementById("btn-save-voice").onclick = async () => {
   const name = document.getElementById("mic-name").value.trim();
   if (!name) return toast("Name your voice first.", "err");
   if (!document.getElementById("mic-consent").checked) return toast("Please confirm this voice is yours to clone.", "err");
-  if (!token()) return toast("Connect your GitHub token in Settings first.", "err");
+  if (!(await ensureToken())) return toast("Connect your token to save your voice. Your takes stay saved in this browser.", "err");
+  paintStatus();
   const blobs = recordings.filter(Boolean);
   const btn = document.getElementById("btn-save-voice");
+  const steps = document.getElementById("save-steps");
   btn.disabled = true; btn.textContent = "Building your clone…";
   try {
+    steps.textContent = "Merging your takes…";
     const wav = await mergeRecordings(blobs);
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
     let path, payload = wav;
     if (modeValue("mic-mode") === "encrypted") {
+      steps.textContent = "Sealing your recording in this browser…";
       const pass = document.getElementById("mic-pass").value;
       if (!pass) throw new Error("Enter your passphrase so the recording can be sealed in your browser.");
       payload = await encryptOpenSSL(wav, pass);
       path = `inputs/voices/${slug}-mic-${stamp}.wav.enc`;
     } else path = `inputs/voices/${slug}-mic-${stamp}.wav`;
-    await uploadBytesToRepo(path, payload, `Mic session: ${name}`);
+    steps.textContent = `Uploading your session (${(payload.byteLength / 1048576).toFixed(1)} MB)…`;
+    try { await uploadBytesToRepo(path, payload, `Mic session: ${name}`); }
+    catch (e) { steps.textContent = "Upload hiccup — retrying once…"; await uploadBytesToRepo(path, payload, `Mic session: ${name}`); }
+    steps.textContent = "Starting the studio build…";
     await dispatch("add-voice.yml", { voice_name: name, sample_path: path, storage_mode: modeValue("mic-mode"), consent: "yes" });
+    steps.textContent = "Your clone is building. Watch it below — it usually takes a few minutes.";
     toast("Session sent. Your clone is building in the studio.", "ok");
     watchLatestRun("mic-watch", "add-voice.yml");
     recordings = new Array(PROMPTS.length).fill(null); durations = new Array(PROMPTS.length).fill(0); cur = 0; paintPrompt();
-  } catch (e) { toast(e.message, "err"); }
+    idbClearSession();
+  } catch (e) { steps.textContent = ""; toast("Save failed: " + e.message + " Your takes are kept in this browser — try again.", "err"); }
   btn.disabled = false; btn.textContent = "Build my voice clone";
 };
 
@@ -246,11 +297,12 @@ document.getElementById("v-add").onclick = async () => {
   const name = document.getElementById("v-name").value.trim();
   if (!name) return toast("Name the voice first.", "err");
   if (!document.getElementById("v-consent").checked) return toast("Please confirm consent for this voice.", "err");
-  if (!token()) return toast("Connect your GitHub token in Settings first.", "err");
+  if (!(await ensureToken())) return toast("Connect your token to save this voice.", "err");
   const btn = document.getElementById("v-add"); btn.disabled = true;
   try {
     let path = "";
     const vFile = document.getElementById("v-file").files[0];
+    if (vFile && vFile.size > 95 * 1048576) throw new Error("That file is over 95 MB. Trim it to a clean 30–60 second sample first.");
     if (vFile) { path = `inputs/voices/${vFile.name}`; await uploadFileToRepo(path, vFile, `Voice sample: ${name}`); }
     await dispatch("add-voice.yml", { voice_name: name, sample_url: document.getElementById("v-url").value.trim(), sample_path: path, storage_mode: modeValue("v-mode"), consent: "yes" });
     toast("Voice save started.", "ok"); watchLatestRun("v-watch", "add-voice.yml");
