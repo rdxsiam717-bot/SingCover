@@ -493,3 +493,8 @@ input:focus,select:focus,textarea:focus{border-color:rgba(232,184,86,.65);box-sh
 .review-card{position:sticky;top:calc(var(--nav-h) + 16px)}
 @media(max-width:900px){.review-card{position:static}}
 .page-head{padding-bottom:8px}
+
+/* Logo word: one word, no flex gap between Sing and Cover */
+.logo{gap:0}
+.logo-mark{margin-right:12px}
+.logo em{margin-left:0}
