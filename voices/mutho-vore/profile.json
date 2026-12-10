@@ -1,0 +1,14 @@
+{
+  "name": "Mutho Vore",
+  "slug": "mutho-vore",
+  "engine": "seedvc",
+  "created": "2026-12-10",
+  "updated": "2026-12-10",
+  "consent": "owner-confirmed",
+  "notes": "",
+  "reference_seconds": 20.0,
+  "dataset_seconds": 196.4,
+  "sessions": 1,
+  "encrypted": false,
+  "rvc_trained": false
+}
