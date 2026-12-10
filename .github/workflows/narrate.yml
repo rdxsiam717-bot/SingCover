@@ -1,0 +1,96 @@
+name: Create narration
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "Narration script (one line per sentence; optional [emotion] tags)"
+        required: true
+      voice:
+        description: "Saved voice name"
+        required: true
+      language:
+        description: "Script language"
+        type: choice
+        options: [auto, en, bn, hi]
+        default: auto
+      emotion_mode:
+        description: "Emotion handling"
+        type: choice
+        options: [auto, script]
+        default: auto
+      engine:
+        description: "Conversion engine"
+        type: choice
+        options: [auto, seedvc, rvc]
+        default: auto
+      quality:
+        description: "Quality"
+        type: choice
+        options: [premium, preview]
+        default: premium
+      output_mode:
+        description: "Result storage"
+        type: choice
+        options: [open, encrypted]
+        default: open
+
+permissions:
+  contents: read
+
+jobs:
+  narrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Validate encrypted mode
+        if: inputs.output_mode == 'encrypted'
+        env:
+          VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+        run: |
+          if [ -z "$VOICE_PASSPHRASE" ]; then
+            echo "::error::Encrypted mode needs the VOICE_PASSPHRASE repository secret. Add it in Settings > Secrets and variables > Actions, or run in open mode."
+            exit 1
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt edge-tts
+      - name: Install Applio (only when this voice has an RVC model)
+        run: |
+          slug=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//')
+          if [ -f "voices/$slug/rvc/model.pth" ] || [ -f "voices/$slug/rvc/model.pth.enc" ]; then
+            git clone --depth 1 https://github.com/IAHispano/Applio.git Applio
+            cd Applio && bash run-install.sh
+            echo "APPLIO_DIR=$GITHUB_WORKSPACE/Applio" >> "$GITHUB_ENV"
+          else
+            echo "No RVC model for this voice; Seed-VC engine will be used."
+          fi
+      - name: Write script file
+        env:
+          SCRIPT: ${{ inputs.script }}
+        run: |
+          printf '%s' "$SCRIPT" > narration-script.txt
+          wc -c narration-script.txt
+      - name: Create narration
+        env:
+          VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+        run: |
+          ENCRYPT_FLAG=""
+          if [ "${{ inputs.output_mode }}" = "encrypted" ]; then ENCRYPT_FLAG="--encrypt-output"; fi
+          python src/narrate.py --script-file narration-script.txt \
+            --voice "${{ inputs.voice }}" --language "${{ inputs.language }}" \
+            --emotion-mode "${{ inputs.emotion_mode }}" --engine "${{ inputs.engine }}" \
+            --quality "${{ inputs.quality }}" $ENCRYPT_FLAG --out outputs/
+      - name: Upload result
+        uses: actions/upload-artifact@v4
+        with:
+          name: narration
+          path: outputs/
+          retention-days: 90
