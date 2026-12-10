@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Narrate — SingCover</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23e3aa3e'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css?v=15">
+</head>
+<body>
+<nav class="topnav">
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#141005" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Sing<em>Cover</em></a>
+  <div class="navlinks">
+    <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="narrate.html" class="active">Narrate</a><a href="voices.html">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
+  </div>
+  <div class="conn-pill" id="conn-pill"></div>
+</nav>
+
+<header class="page-head">
+  <span class="eyebrow">Narrate</span>
+  <h1>Your words. <span class="grad">Spoken as you.</span></h1>
+  <p class="lede">Write a script in Bangla, English or Hindi. SingCover performs it in your cloned voice, with the emotion each line asks for.</p>
+</header>
+
+<main class="wrap">
+  <div class="convert-grid">
+    <div class="convert-col">
+      <section class="card step-card reveal">
+        <div class="step-head"><span class="step-chip" id="chip-script">1</span><div><h2>The script</h2><p>One sentence per line. Tag a line with an emotion, or let the delivery follow the words.</p></div></div>
+        <div class="field">
+          <label class="f" for="script">Script</label>
+          <textarea id="script" rows="9" placeholder="[warm] Welcome, and thank you for being here today.&#10;[storytelling] Once upon a time, in a small town by the river...&#10;আজ আমরা একটি নতুন যাত্রা শুরু করছি।&#10;यह कहानी हर उस इंसान के लिए है जो हार नहीं मानता।"></textarea>
+          <p class="hint"><span id="script-meta">0 lines · 0 characters</span>. Mixed languages work — each line is detected on its own.</p>
+        </div>
+        <div class="field">
+          <label class="f">Insert emotion tag</label>
+          <div id="emotion-chips" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+          <p class="hint">Tap a tag to place it at the start of the current line. In Dynamic mode, tags still win where you place them.</p>
+        </div>
+      </section>
+
+      <section class="card step-card reveal">
+        <div class="step-head"><span class="step-chip" id="chip-voice">2</span><div><h2>Voice and feeling</h2><p>Who speaks, and how the emotion is decided.</p></div></div>
+        <div class="field">
+          <label class="f" for="voice-select">Saved voice</label>
+          <div style="display:flex;gap:8px;align-items:stretch">
+            <select id="voice-select" style="flex:1"><option value="">Loading voices…</option></select>
+            <button type="button" class="btn small" id="voice-demo-btn" disabled>▶ Demo</button>
+          </div>
+          <div id="voice-demo"></div>
+          <p class="hint" id="voice-hint">Your default voice is preselected. Language clones keep their own emotional range.</p>
+        </div>
+        <div class="field">
+          <label class="f" for="language">Script language</label>
+          <select id="language">
+            <option value="auto" selected>Auto-detect per line</option>
+            <option value="en">English</option>
+            <option value="bn">Bangla</option>
+            <option value="hi">Hindi</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="f">Emotion handling</label>
+          <div class="mode-toggle" id="emotion-mode">
+            <button type="button" data-mode="auto" class="on">Dynamic</button>
+            <button type="button" data-mode="script">Follow my tags</button>
+          </div>
+          <p class="hint">Dynamic reads each line's words, punctuation and situation to shape pace, pitch and pauses. Follow my tags uses only your [emotion] tags.</p>
+        </div>
+        <div class="field">
+          <label class="f" for="quality">Quality</label>
+          <select id="quality">
+            <option value="premium" selected>Premium</option>
+            <option value="preview">Preview (faster)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="f">Result storage</label>
+          <div class="mode-toggle" id="output-mode">
+            <button type="button" data-mode="open" class="on">Open</button>
+            <button type="button" data-mode="encrypted">Encrypted</button>
+          </div>
+          <p class="hint" id="mode-hint"></p>
+        </div>
+      </section>
+    </div>
+
+    <div class="convert-col">
+      <section class="card step-card reveal">
+        <div class="step-head"><span class="step-chip" id="chip-preview">3</span><div><h2>Delivery preview</h2><p>How each line will be performed.</p></div></div>
+        <div id="line-preview"><div class="empty">Write your script and the delivery plan appears here, line by line.</div></div>
+      </section>
+
+      <section class="card review-card reveal">
+        <h2>Your narration</h2>
+        <div class="sum-row"><span>Voice</span><b id="sum-voice">—</b></div>
+        <div class="sum-row"><span>Language</span><b id="sum-lang">Auto-detect</b></div>
+        <div class="sum-row"><span>Emotion</span><b id="sum-emotion">Dynamic</b></div>
+        <div class="sum-row"><span>Lines</span><b id="sum-lines">0</b></div>
+        <div class="sum-row"><span>Storage</span><b id="sum-mode">Open</b></div>
+        <button class="btn big" id="go" style="width:100%;margin-top:16px">Create narration</button>
+        <p class="hint" style="margin-top:10px">Runs on GitHub's free machines. A short script usually finishes in 10–25 minutes; the player appears here when it lands.</p>
+        <div id="started-run" style="margin-top:12px"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<nav class="bottomnav">
+  <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
+  <a href="convert.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
+  <a href="narrate.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></svg>Narrate</a>
+  <a href="voices.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3z"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>Voices</a>
+  <a href="runs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Runs</a>
+  <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 00-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 00-2 1.2l-2.3-1-2 3.4 2 1.5A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-1a7 7 0 002 1.2l.4 2.7h4l.4-2.7a7 7 0 002-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
+</nav>
+
+<div id="toasts"></div>
+<script src="assets/api.js?v=15"></script>
+<script>
+const $ = id => document.getElementById(id);
+const EMOTIONS = ["neutral","warm","calm","gentle","joyful","excited","serious","confident","storytelling","sad","hopeful","grateful","question","farewell","announcement"];
+const AUTO_CUES = [
+  ["excited", ["amazing","incredible","finally","wow","অসাধারণ","অবশেষে","वाह","शानदार","आखिरकार"]],
+  ["joyful", ["happy","joy","celebrate","wonderful","delight","আনন্দ","খুশি","উৎসব","खुशी","जश्न","मज़ा"]],
+  ["sad", ["sorry","loss","tears","grief","দুঃখ","কষ্ট","হারিয়ে","दुख","आँसू","खो गया"]],
+  ["grateful", ["thank","grateful","blessed","ধন্যবাদ","কৃতজ্ঞ","धन्यवाद","आभारी"]],
+  ["hopeful", ["hope","tomorrow","dream","believe","আশা","স্বপ্ন","विश्वास","उम्मीद","सपना"]],
+  ["serious", ["important","warning","must","never forget","গুরুত্বপূর্ণ","সতর্ক","महत्वपूर्ण","चेतावनी"]],
+  ["calm", ["breathe","peace","quiet","relax","শান্ত","ধীরে","शांत","धीरे","साँस"]],
+  ["storytelling", ["once upon","long ago","there was","একদা","একসময়","एक समय","बहुत पहले"]],
+  ["farewell", ["goodbye","farewell","see you","বিদায়","আবার দেখা","अलविदा","फिर मिलेंगे"]],
+  ["announcement", ["announcing","introducing","welcome to","ঘোষণা","স্বাগতম","घोषणा","स्वागत"]],
+  ["warm", ["welcome","dear","love","friend","প্রিয়","ভালোবাসা","प्यार","दोस्त"]]
+];
+function detectLang(t) {
+  if (/[\u0980-\u09FF]/.test(t)) return "bn";
+  if (/[\u0900-\u097F]/.test(t)) return "hi";
+  return "en";
+}
+function autoEmotion(line) {
+  const low = line.toLowerCase();
+  for (const [e, cues] of AUTO_CUES) if (cues.some(c => low.includes(c))) return e;
+  if (line.includes("?")) return "question";
+  if ((line.match(/!/g) || []).length >= 2) return "excited";
+  if (line.includes("!")) return "joyful";
+  if (line.includes("...") || line.includes("…")) return "storytelling";
+  return "neutral";
+}
+let emotionMode = "auto";
+function parseLines() {
+  const raw = $("script").value.split("\n");
+  const out = [];
+  let current = "neutral";
+  for (const r of raw) {
+    let t = r.trim();
+    if (!t) continue;
+    const m = t.match(/^\[([a-zA-Z ]+)\]\s*(.*)$/);
+    if (m && EMOTIONS.includes(m[1].trim().toLowerCase())) {
+      current = m[1].trim().toLowerCase();
+      t = m[2].trim();
+      if (!t) continue;
+      out.push({ text: t, emotion: current, src: "tag" });
+    } else if (emotionMode === "auto") {
+      out.push({ text: t, emotion: autoEmotion(t), src: "auto" });
+    } else {
+      out.push({ text: t, emotion: current, src: "carried" });
+    }
+  }
+  return out;
+}
+const LANG_NAMES = { en: "English", bn: "Bangla", hi: "Hindi" };
+function paintPreview() {
+  const lines = parseLines();
+  $("script-meta").textContent = `${lines.length} line${lines.length === 1 ? "" : "s"} · ${$("script").value.length} characters`;
+  $("sum-lines").textContent = lines.length;
+  $("chip-script").classList.toggle("done", lines.length > 0);
+  $("chip-preview").classList.toggle("done", lines.length > 0);
+  const box = $("line-preview");
+  if (!lines.length) { box.innerHTML = '<div class="empty">Write your script and the delivery plan appears here, line by line.</div>'; return; }
+  box.innerHTML = lines.map((l, i) => {
+    const lang = $("language").value === "auto" ? detectLang(l.text) : $("language").value;
+    return `<div class="line-row">
+      <span class="line-num">${i + 1}</span>
+      <div style="flex:1;min-width:0"><div class="line-text">${l.text.replace(/</g, "&lt;")}</div>
+      <div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap">
+        <span class="pill gold">${l.emotion}${l.src === "auto" ? " · dynamic" : ""}</span>
+        <span class="pill">${LANG_NAMES[lang]}</span>
+      </div></div></div>`;
+  }).join("");
+}
+function selLabel(id) {
+  const s = $(id);
+  return s.options[s.selectedIndex] ? s.options[s.selectedIndex].textContent : "—";
+}
+function paintSummary() {
+  $("sum-voice").textContent = $("voice-select").value ? selLabel("voice-select") : "—";
+  $("sum-lang").textContent = selLabel("language");
+  $("sum-emotion").textContent = emotionMode === "auto" ? "Dynamic" : "Follow my tags";
+  $("sum-mode").textContent = modeValue("output-mode") === "encrypted" ? "Encrypted" : "Open";
+  $("chip-voice").classList.toggle("done", !!$("voice-select").value);
+  paintPreview();
+}
+/* emotion chips */
+$("emotion-chips").innerHTML = EMOTIONS.map(e => `<button type="button" class="chip-btn" data-e="${e}">[${e}]</button>`).join("");
+$("emotion-chips").querySelectorAll("[data-e]").forEach(b => b.addEventListener("click", () => {
+  const ta = $("script");
+  const pos = ta.selectionStart || 0;
+  const before = ta.value.slice(0, pos);
+  const lineStart = before.lastIndexOf("\n") + 1;
+  const line = ta.value.slice(lineStart).split("\n")[0].replace(/^\[[a-zA-Z ]+\]\s*/, "");
+  ta.value = ta.value.slice(0, lineStart) + `[${b.dataset.e}] ` + line + ta.value.slice(lineStart + ta.value.slice(lineStart).split("\n")[0].length);
+  ta.focus(); paintSummary();
+}));
+/* emotion mode toggle */
+$("emotion-mode").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+  $("emotion-mode").querySelectorAll("button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  emotionMode = b.dataset.mode;
+  paintSummary();
+}));
+async function loadVoices() {
+  const sel = $("voice-select");
+  const voices = await getVoices();
+  if (!voices.length) {
+    sel.innerHTML = '<option value="">No voices saved yet</option>';
+    $("voice-hint").innerHTML = 'Add your first voice on the <a href="voices.html" style="color:var(--gold2)">Voices page</a> — record it with your mic in about ninety seconds.';
+    paintSummary(); return;
+  }
+  const ordered = [...voices].sort((a, b) => (b.default ? 1 : 0) - (a.default ? 1 : 0));
+  sel.innerHTML = ordered.map(v => `<option value="${v.name}">${v.name}${v.default ? " · default" : ""}${v.encrypted ? " 🔒" : ""}${v.rvc_trained ? " · RVC" : ""}</option>`).join("");
+  const def = voices.find(v => v.default);
+  if (def) sel.value = def.name;
+  window._voicesByName = Object.fromEntries(voices.map(v => [v.name, v]));
+  updateDemoBtn();
+  sel.dispatchEvent(new Event("change", { bubbles: true }));
+  paintSummary();
+}
+["script", "voice-select", "language", "quality"].forEach(id => {
+  $(id).addEventListener("input", paintSummary);
+  $(id).addEventListener("change", paintSummary);
+});
+$("output-mode").addEventListener("click", () => setTimeout(paintSummary, 0));
+initModeToggle("output-mode", "mode-hint");
+function updateDemoBtn() {
+  const v = (window._voicesByName || {})[$("voice-select").value];
+  const btn = $("voice-demo-btn");
+  btn.disabled = !(v && v.demo && !v.encrypted);
+  btn.title = btn.disabled ? "No demo for this voice yet" : `Hear ${v.name} for ${Math.round(v.demo_seconds || 12)} seconds`;
+  $("voice-demo").innerHTML = "";
+}
+$("voice-demo-btn").addEventListener("click", () => {
+  const v = (window._voicesByName || {})[$("voice-select").value];
+  const box = $("voice-demo");
+  if (box.innerHTML) { box.innerHTML = ""; return; }
+  box.innerHTML = demoPlayerHtml(v);
+  const a = box.querySelector("audio"); if (a) a.play().catch(() => {});
+});
+$("voice-select").addEventListener("change", updateDemoBtn);
+loadVoices(); paintSummary();
+
+let watchTimer = null;
+async function watchLatest(sinceIso) {
+  const runs = await getRuns(10);
+  const run = runs.find(r => r.name === "Create narration" && new Date(r.created_at) >= new Date(sinceIso));
+  const box = $("started-run");
+  if (!run) { box.innerHTML = '<div class="skel"></div>'; return; }
+  const sig = run.id + "|" + run.status + "|" + (run.conclusion || "");
+  if (box.dataset.sig === sig) {
+    const meta = box.querySelector(".run-meta");
+    if (meta) meta.textContent = `${ago(run.created_at)} · ${elapsed(run)} elapsed`;
+    return;
+  }
+  box.dataset.sig = sig;
+  box.innerHTML = `<div class="run-row"><div class="run-main">
+    <div class="run-title">Create narration #${run.run_number}</div>
+    <div class="run-meta">${ago(run.created_at)} · ${elapsed(run)} elapsed</div></div>
+    ${runPill(run)}</div>
+    ${run.status !== "completed" ? `<div data-prog="${run.id}" style="margin-top:10px"></div>` : ""}
+    ${run.status === "completed" && run.conclusion === "success" ? '<div id="narrate-player" style="margin-top:12px"></div>' : ""}`;
+  initProgressSlots();
+  if (run.status === "completed") {
+    clearInterval(watchTimer);
+    toast(run.conclusion === "success" ? "Narration finished. Listen below." : "Run ended: " + run.conclusion, run.conclusion === "success" ? "ok" : "err");
+    if (run.conclusion === "success") renderResultPlayer($("narrate-player"), run.id);
+  }
+}
+$("go").addEventListener("click", async () => {
+  const lines = parseLines();
+  if (!lines.length) return toast("Write your script first.", "err");
+  const voice = $("voice-select").value;
+  if (!voice) return toast("Choose a saved voice first.", "err");
+  if (!(await ensureToken())) return;
+  const btn = $("go"); btn.disabled = true; btn.textContent = "Starting…";
+  try {
+    const since = new Date().toISOString();
+    await dispatch("narrate.yml", {
+      script: $("script").value, voice,
+      language: $("language").value, emotion_mode: emotionMode,
+      engine: "auto", quality: $("quality").value,
+      output_mode: modeValue("output-mode")
+    });
+    toast("Narration started. It appears below and on the Runs page.", "ok");
+    watchLatest(since);
+    watchTimer = setInterval(() => watchLatest(since), 8000);
+  } catch (e) { toast(e.message, "err"); }
+  btn.disabled = false; btn.textContent = "Create narration";
+});
+</script>
+</body>
+</html>

@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Voices — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d9a441'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=10">
+<link rel="stylesheet" href="assets/style.css?v=15">
 </head>
 <body>
 <nav class="topnav">
   <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#141005" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Sing<em>Cover</em></a>
   <div class="navlinks">
-    <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="voices.html" class="active">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
+    <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="narrate.html">Narrate</a><a href="voices.html" class="active">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
   </div>
   <div class="conn-pill" id="conn-pill"></div>
 </nav>
@@ -114,7 +114,7 @@
   <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
 </nav>
 <div id="toasts"></div>
-<script src="assets/api.js?v=10"></script>
+<script src="assets/api.js?v=15"></script>
 <script>
 initReveals();
 initModeToggle("mic-mode"); initModeToggle("v-mode");
@@ -315,6 +315,10 @@ async function loadVoices() {
   const box = document.getElementById("voices");
   try {
     const voices = await getVoices();
+    const sig = JSON.stringify(voices);
+    if (sig === window._voicesSig && box.children.length) return;
+    window._voicesSig = sig;
+    demoVoices = Object.fromEntries(voices.map(v => [v.slug, v]));
     box.innerHTML = voices.length ? voices.map(v => {
       const ds = v.dataset_seconds || v.reference_seconds || 0;
       const pct = Math.min(100, ds / 600 * 100);
@@ -330,15 +334,29 @@ async function loadVoices() {
         <div style="margin-top:14px;font-size:.84rem;color:var(--muted)">Training data ${Math.round(ds)}s of 600s</div>
         <div class="dataset-bar"><div class="dataset-fill" style="width:${pct}%"></div></div>
         <div class="row" style="margin-top:16px">
+          ${v.demo && !v.encrypted ? `<button class="btn small" onclick="toggleDemo('${v.slug}')">▶ Demo</button>` : (v.encrypted ? '' : `<button class="btn small ghost" onclick="makeDemo('${v.name.replace(/'/g, "")}')">Make demo</button>`)}
           <button class="btn small" onclick="trainVoice('${v.name.replace(/'/g, "")}')">Train RVC</button>
           ${v.default ? '' : `<button class="btn small ghost" onclick="makeDefault('${v.name.replace(/'/g, "")}')">Make default</button>`}
           <button class="btn small ghost" onclick="renameVoice('${v.name.replace(/'/g, "")}')">Rename</button>
           <button class="btn small danger" onclick="removeVoice('${v.name.replace(/'/g, "")}')">Remove</button>
         </div>
+        <div id="demo-${v.slug}"></div>
         <div id="watch-${v.slug}" style="margin-top:10px"></div>
       </div>`;
     }).join("") : `<div class="empty" style="grid-column:1/-1">No voices yet. Record your first one above — it takes about ninety seconds.</div>`;
   } catch (e) { box.innerHTML = `<div class="empty" style="grid-column:1/-1">${e.message}</div>`; }
+}
+let demoVoices = {};
+function toggleDemo(slug) {
+  const box = document.getElementById("demo-" + slug);
+  if (box.innerHTML) { box.innerHTML = ""; return; }
+  box.innerHTML = demoPlayerHtml(demoVoices[slug]);
+  const a = box.querySelector("audio"); if (a) a.play().catch(() => {});
+}
+async function makeDemo(name) {
+  if (!token()) return toast("Connect your token in Settings first.", "err");
+  try { await dispatch("manage-voices.yml", { action: "make-demo", voice_name: name }); toast(`Demo building for ${name}.`, "ok"); setTimeout(loadVoices, 9000); }
+  catch (e) { toast(e.message, "err"); }
 }
 async function trainVoice(name) {
   if (!token()) return toast("Connect your token in Settings first.", "err");

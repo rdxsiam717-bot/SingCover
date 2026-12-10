@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Runs — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23e3aa3e'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=10">
+<link rel="stylesheet" href="assets/style.css?v=15">
 </head>
 <body>
 <nav class="topnav">
   <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#141005" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Sing<em>Cover</em></a>
   <div class="navlinks">
-    <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="voices.html">Voices</a><a href="runs.html" class="active">Runs</a><a href="settings.html">Settings</a>
+    <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="narrate.html">Narrate</a><a href="voices.html">Voices</a><a href="runs.html" class="active">Runs</a><a href="settings.html">Settings</a>
   </div>
   <div class="conn-pill" id="conn-pill"></div>
 </nav>
@@ -34,6 +34,7 @@
     <div class="seg" id="seg" role="tablist">
       <button type="button" class="sel" data-f="all">All</button>
       <button type="button" data-f="Convert song">Conversions</button>
+      <button type="button" data-f="Create narration">Narrations</button>
       <button type="button" data-f="Add voice">Voice builds</button>
       <button type="button" data-f="Train RVC model">Training</button>
       <button type="button" data-f="studio">Studio</button>
@@ -92,7 +93,7 @@
   <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
 </nav>
 <div id="toasts"></div>
-<script src="assets/api.js?v=10"></script>
+<script src="assets/api.js?v=15"></script>
 <script>
 initReveals();
 initDrop("enc-drop", "enc-file", "enc-drop-label");
@@ -137,7 +138,7 @@ function groupOf(r) {
 }
 function runCard(r) {
   const live = r.status !== "completed";
-  const canDl = r.status === "completed" && r.conclusion === "success" && r.name === "Convert song";
+  const canDl = r.status === "completed" && r.conclusion === "success" && (r.name === "Convert song" || r.name === "Create narration");
   return `<article class="run-card ${statusClass(r)}" data-run="${r.id}">
     <div class="run-ic">${iconFor(r.name)}</div>
     <div>
@@ -153,13 +154,20 @@ function runCard(r) {
       ${live ? `<button class="btn small ghost" data-cancel="${r.id}">Cancel</button>` : `<button class="btn small ghost" data-rerun="${r.id}">Re-run</button>`}
       <a class="btn small ghost" href="${r.html_url}" target="_blank" rel="noopener">Logs</a>
     </div>
-    ${live ? '<div class="run-progress"><i></i></div>' : ""}
+    ${live ? `<div data-prog="${r.id}" style="grid-column:1/-1;margin-top:4px"></div>` : ""}
     ${canDl ? `<div class="art-note" data-artnote="${r.id}"></div>` : ""}
   </article>`;
 }
+let _paintSig = "";
 function paint() {
   const box = document.getElementById("runs");
   const runs = visibleRuns();
+  const sig = runs.map(r => r.id + "|" + r.status + "|" + (r.conclusion || "")).join(";") + "#" + wfFilter;
+  if (sig === _paintSig && box.children.length) {
+    document.getElementById("st-live").textContent = allRuns.filter(r => r.status !== "completed").length;
+    return;
+  }
+  _paintSig = sig;
   const live = allRuns.filter(r => r.status !== "completed").length;
   document.getElementById("st-live").textContent = live;
   document.getElementById("st-conv").textContent = allRuns.filter(r => r.name === "Convert song" && r.conclusion === "success").length;
@@ -174,18 +182,26 @@ function paint() {
   box.innerHTML = groups.map(([g, rs]) => `<section class="run-group"><h3>${g}</h3>${rs.map(runCard).join("")}</section>`).join("");
   box.querySelectorAll("[data-cancel]").forEach(b => b.addEventListener("click", () => act("cancel", +b.dataset.cancel, b)));
   box.querySelectorAll("[data-rerun]").forEach(b => b.addEventListener("click", () => act("rerun", +b.dataset.rerun, b)));
+  initProgressSlots();
   fillArtifacts(runs);
 }
 async function fillArtifacts(runs) {
-  const targets = runs.filter(r => r.status === "completed" && r.conclusion === "success" && r.name === "Convert song");
+  const targets = runs.filter(r => r.status === "completed" && r.conclusion === "success" && (r.name === "Convert song" || r.name === "Create narration"));
   await Promise.all(targets.map(async r => {
     if (!artifactCache[r.id]) { try { artifactCache[r.id] = await getRunArtifacts(r.id); } catch (e) { artifactCache[r.id] = []; } }
     const slot = document.querySelector(`[data-art="${r.id}"]`), note = document.querySelector(`[data-artnote="${r.id}"]`);
     if (!slot) return;
     const arts = artifactCache[r.id];
     if (!arts.length) { slot.innerHTML = '<span class="pill">result expired</span>'; if (note) note.textContent = "GitHub keeps results for 90 days. Re-run the conversion to recreate it."; return; }
-    slot.innerHTML = arts.map(a => `<button class="btn small" data-dl="${a.id}" data-name="${a.name}.zip">Download result</button>`).join(" ");
+    slot.innerHTML = `<button class="btn small" data-listen="${r.id}">Listen</button> ` + arts.map(a => `<button class="btn small ghost" data-dl="${a.id}" data-name="${a.name}.zip">Download result</button>`).join(" ");
     slot.querySelectorAll("[data-dl]").forEach(b => b.addEventListener("click", () => dl(+b.dataset.dl, b.dataset.name, b)));
+    slot.querySelectorAll("[data-listen]").forEach(b => b.addEventListener("click", async () => {
+      if (!(await ensureToken())) return toast("Connect your token to listen to results.", "err");
+      const card = b.closest(".run-card");
+      let panel = card.querySelector(".player-panel");
+      if (!panel) { panel = document.createElement("div"); panel.className = "player-panel"; panel.style.cssText = "grid-column:1/-1;margin-top:10px"; card.appendChild(panel); }
+      renderResultPlayer(panel, r.id);
+    }));
     if (note) {
       const a = arts[0], days = Math.max(0, Math.ceil((new Date(a.expires_at) - Date.now()) / 86400000));
       note.textContent = `${a.name} · ${(a.size_in_bytes / 1048576).toFixed(1)} MB · available ${days} more day${days === 1 ? "" : "s"}`;

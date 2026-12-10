@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Convert — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23e3aa3e'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=10">
+<link rel="stylesheet" href="assets/style.css?v=15">
 </head>
 <body>
 <nav class="topnav">
   <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#141005" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Sing<em>Cover</em></a>
   <div class="navlinks">
-    <a href="index.html">Studio</a><a href="convert.html" class="active">Convert</a><a href="voices.html">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
+    <a href="index.html">Studio</a><a href="convert.html" class="active">Convert</a><a href="narrate.html">Narrate</a><a href="voices.html">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
   </div>
   <div class="conn-pill" id="conn-pill"></div>
 </nav>
@@ -47,7 +47,11 @@
         <div class="step-head"><span class="step-chip" id="chip-voice">2</span><div><h2>Your voice</h2><p>The clone that takes the melody.</p></div></div>
         <div class="field">
           <label class="f" for="voice-select">Saved voice</label>
-          <select id="voice-select"><option value="">Loading voices…</option></select>
+          <div style="display:flex;gap:8px;align-items:stretch">
+            <select id="voice-select" style="flex:1"><option value="">Loading voices…</option></select>
+            <button type="button" class="btn small" id="voice-demo-btn" disabled>▶ Demo</button>
+          </div>
+          <div id="voice-demo"></div>
           <p class="hint" id="voice-hint"></p>
         </div>
       </section>
@@ -130,7 +134,7 @@
   <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
 </nav>
 <div id="toasts"></div>
-<script src="assets/api.js?v=10"></script>
+<script src="assets/api.js?v=15"></script>
 <script>
 initReveals();
 initModeToggle("output-mode");
@@ -173,9 +177,26 @@ async function loadVoices() {
   sel.innerHTML = ordered.map(v => `<option value="${v.name}">${v.name}${v.default ? " · default" : ""}${v.encrypted ? " 🔒" : ""}${v.rvc_trained ? " · RVC" : ""}</option>`).join("");
   const def = voices.find(v => v.default);
   if (def) sel.value = def.name;
+  window._voicesByName = Object.fromEntries(voices.map(v => [v.name, v]));
+  updateDemoBtn();
   sel.dispatchEvent(new Event("change", { bubbles: true }));
   paintSummary();
 }
+function updateDemoBtn() {
+  const v = (window._voicesByName || {})[$("voice-select").value];
+  const btn = $("voice-demo-btn");
+  btn.disabled = !(v && v.demo && !v.encrypted);
+  btn.title = btn.disabled ? "No demo for this voice yet" : `Hear ${v.name} for ${Math.round(v.demo_seconds || 12)} seconds`;
+  $("voice-demo").innerHTML = "";
+}
+$("voice-demo-btn").addEventListener("click", () => {
+  const v = (window._voicesByName || {})[$("voice-select").value];
+  const box = $("voice-demo");
+  if (box.innerHTML) { box.innerHTML = ""; return; }
+  box.innerHTML = demoPlayerHtml(v);
+  const a = box.querySelector("audio"); if (a) a.play().catch(() => {});
+});
+$("voice-select").addEventListener("change", updateDemoBtn);
 loadVoices(); paintSummary();
 
 let watchTimer = null;
@@ -184,12 +205,26 @@ async function watchLatest(sinceIso) {
   const run = runs.find(r => r.name === "Convert song" && new Date(r.created_at) >= new Date(sinceIso));
   const box = $("started-run");
   if (!run) { box.innerHTML = '<div class="skel"></div>'; return; }
+  const sig = run.id + "|" + run.status + "|" + (run.conclusion || "");
+  if (box.dataset.sig === sig) {
+    const meta = box.querySelector(".run-meta");
+    if (meta) meta.textContent = `${ago(run.created_at)} · ${elapsed(run)} elapsed`;
+    return;
+  }
+  box.dataset.sig = sig;
   box.innerHTML = `<div class="run-row"><div class="run-main">
     <div class="run-title">Convert song #${run.run_number}</div>
     <div class="run-meta">${ago(run.created_at)} · ${elapsed(run)} elapsed</div></div>
     ${runPill(run)}<a class="btn small ghost" href="${run.html_url}" target="_blank" rel="noopener">Open</a>
-    ${run.status === "completed" && run.conclusion === "success" ? '<a class="btn small" href="runs.html">Get result</a>' : ""}</div>`;
-  if (run.status === "completed") { clearInterval(watchTimer); toast(run.conclusion === "success" ? "Conversion finished. Grab it on the Runs page." : "Run ended: " + run.conclusion, run.conclusion === "success" ? "ok" : "err"); }
+    ${run.status === "completed" && run.conclusion === "success" ? '<a class="btn small ghost" href="runs.html">Runs page</a>' : ""}</div>
+    ${run.status !== "completed" ? `<div data-prog="${run.id}" style="margin-top:10px"></div>` : ""}
+    ${run.status === "completed" && run.conclusion === "success" ? '<div id="convert-player" style="margin-top:12px"></div>' : ""}`;
+  initProgressSlots();
+  if (run.status === "completed") {
+    clearInterval(watchTimer);
+    toast(run.conclusion === "success" ? "Conversion finished. Listen below." : "Run ended: " + run.conclusion, run.conclusion === "success" ? "ok" : "err");
+    if (run.conclusion === "success") renderResultPlayer(document.getElementById("convert-player"), run.id);
+  }
 }
 
 $("go").addEventListener("click", async () => {
