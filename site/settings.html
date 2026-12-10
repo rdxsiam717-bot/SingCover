@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Settings — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=8">
+<link rel="stylesheet" href="assets/style.css?v=9">
 </head>
 <body>
 <nav class="topnav">
@@ -19,7 +19,7 @@
 <header class="page-head">
   <span class="eyebrow">Settings</span>
   <h1>Connect. Unlock. <span class="grad">Create.</span></h1>
-  <p class="lede">Two one-time steps give this studio full control: a GitHub token for running conversions, and an optional passphrase secret for encrypted mode.</p>
+  <p class="lede">Your credential centre: add, replace or remove the GitHub token and the passphrase secret any time — previous values are never revealed.</p>
 </header>
 
 <main class="wrap">
@@ -28,25 +28,38 @@
     <div class="card">
       <h2>1 · GitHub token</h2>
       <p id="token-state">Checking…</p>
-      <label class="f">Fine-grained personal access token</label>
-      <input type="password" id="token-input" placeholder="github_pat_…">
-      <p class="hint">Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Repository access: only <span class="mono">SingCover</span>. Permissions: Actions <b>Read and write</b>, Contents <b>Read and write</b>, Secrets <b>Read-only</b> (so the studio can detect encrypted mode). The token is stored only in this browser — never sent anywhere except GitHub's API.</p>
+      <p class="hint" id="token-masked" style="display:none">Connected token: <span class="mono">••••••••</span> — the value is never displayed. It lives only in this browser.</p>
+      <div id="token-form">
+        <label class="f" id="token-label">Fine-grained personal access token</label>
+        <input type="password" id="token-input" placeholder="github_pat_…" autocomplete="off">
+        <p class="hint">Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Repository access: only <span class="mono">SingCover</span>. Permissions: Actions <b>Read and write</b>, Contents <b>Read and write</b>, Secrets <b>Read and write</b> (so this studio can add, replace and delete the passphrase secret for you). Set a 30-day expiry and renew monthly. The token is stored only in this browser — never sent anywhere except GitHub's API.</p>
+      </div>
       <div class="row" style="margin-top:16px">
         <button class="btn" id="token-save">Connect</button>
-        <button class="btn ghost" id="token-clear">Disconnect</button>
+        <button class="btn ghost" id="token-replace" style="display:none">Replace token</button>
+        <button class="btn ghost" id="token-clear" style="display:none">Remove token</button>
       </div>
-      <div style="margin-top:12px"><a class="btn small ghost" href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener">Create a token on GitHub</a></div>
+      <div style="margin-top:12px"><a class="btn small ghost" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token on GitHub</a></div>
+      <p class="hint" style="margin-top:12px">Replacing overwrites the stored token instantly; the old value is never shown. Removing disconnects this browser — revoke the token itself any time in GitHub settings.</p>
     </div>
 
     <div class="card">
-      <h2>2 · Encrypted mode</h2>
+      <h2>2 · Passphrase secret</h2>
       <p id="secret-state">Checking…</p>
-      <p style="margin-top:8px">Encrypted voices and results are sealed with AES-256 behind the <span class="mono">VOICE_PASSPHRASE</span> repository secret. The studio checks for it live: encrypted options stay disabled everywhere until the secret exists, then unlock automatically.</p>
-      <div style="margin-top:14px" class="row">
-        <a class="btn small" href="https://github.com/rdxsiam717-bot/SingCover/settings/secrets/actions" target="_blank" rel="noopener">Open repo secrets</a>
-        <button class="btn small ghost" id="secret-recheck">Re-check now</button>
+      <p style="margin-top:8px">Encrypted voices and results are sealed with AES-256 behind the <span class="mono">VOICE_PASSPHRASE</span> repository secret. Manage it right here: the studio encrypts your passphrase to GitHub in this browser and sends only ciphertext. GitHub never returns secret values, so the previous passphrase is never revealed — not here, not anywhere.</p>
+      <label class="f" id="secret-label">Passphrase</label>
+      <input type="password" id="secret-input" placeholder="Your passphrase" autocomplete="new-password">
+      <div class="row" style="margin-top:12px">
+        <button class="btn small ghost" id="secret-gen">Generate strong passphrase</button>
+        <button class="btn small ghost" id="secret-show" style="display:none">Show once</button>
       </div>
-      <p class="hint" style="margin-top:12px">Name the secret exactly <span class="mono">VOICE_PASSPHRASE</span>. Keep your own copy of the passphrase — without it, encrypted voices and results cannot be opened.</p>
+      <p class="hint" id="secret-gen-note" style="display:none;margin-top:10px">Save this passphrase in your password manager now. After you set it, it cannot be shown again — without it, sealed voices and results cannot be opened.</p>
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="secret-save">Set secret</button>
+        <button class="btn ghost" id="secret-delete" style="display:none">Delete secret</button>
+        <button class="btn small ghost" id="secret-recheck">Re-check</button>
+      </div>
+      <p class="hint" style="margin-top:12px">Replacing the passphrase locks anything sealed with the old one unless you keep the old passphrase too. Deleting the secret turns encrypted mode off everywhere until a new passphrase is set. Prefer GitHub's own pages? <a href="https://github.com/rdxsiam717-bot/SingCover/settings/secrets/actions" target="_blank" rel="noopener">Open repo secrets</a>.</p>
     </div>
   </div>
 
@@ -82,34 +95,96 @@
   <a href="settings.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
 </nav>
 <div id="toasts"></div>
-<script src="assets/api.js?v=8"></script>
+<script src="assets/api.js?v=9"></script>
 <script>
 initReveals();
+let secretExists = false;
+function confirmTap(btn, label, fn) {
+  if (btn.dataset.armed) { btn.dataset.armed = ""; btn.textContent = label; fn(); return; }
+  btn.dataset.armed = "1"; btn.textContent = "Tap again to confirm";
+  setTimeout(() => { if (btn.dataset.armed) { btn.dataset.armed = ""; btn.textContent = label; } }, 4000);
+}
 async function paintToken() {
   const el = document.getElementById("token-state");
-  if (!token()) { el.innerHTML = '<span class="pill amber">not connected</span> <span style="color:var(--muted)">The studio is read-only until a token is connected.</span>'; return; }
+  const connected = !!token();
+  document.getElementById("token-masked").style.display = connected ? "" : "none";
+  document.getElementById("token-form").style.display = connected ? "none" : "";
+  document.getElementById("token-save").style.display = connected ? "none" : "";
+  document.getElementById("token-replace").style.display = connected ? "" : "none";
+  document.getElementById("token-clear").style.display = connected ? "" : "none";
+  if (!connected) { el.innerHTML = '<span class="pill amber">not connected</span> <span style="color:var(--muted)">The studio is read-only until a token is connected.</span>'; return; }
+  el.innerHTML = '<span class="pill">checking</span>';
   const checks = await testConnection();
   el.innerHTML = checks.map(c => `<div style="margin-top:5px">${c.ok ? '<span class="pill green">ok</span>' : '<span class="pill red">fix</span>'} <span style="color:var(--muted)">${c.label}</span></div>`).join("");
 }
 async function paintSecret() {
   const el = document.getElementById("secret-state");
-  if (!token()) { el.innerHTML = '<span class="pill">unknown</span> <span style="color:var(--muted)">Connect a token so the studio can check for the secret.</span>'; return; }
+  const del = document.getElementById("secret-delete");
+  const save = document.getElementById("secret-save");
+  if (!token()) { secretExists = false; del.style.display = "none"; save.textContent = "Set secret"; el.innerHTML = '<span class="pill">unknown</span> <span style="color:var(--muted)">Connect a token so the studio can manage the secret.</span>'; return; }
   try {
-    const names = await getSecretNames();
-    el.innerHTML = names.includes("VOICE_PASSPHRASE")
-      ? '<span class="pill green">unlocked</span> <span style="color:var(--muted)">VOICE_PASSPHRASE exists. Encrypted options are enabled everywhere.</span>'
-      : '<span class="pill amber">locked</span> <span style="color:var(--muted)">No VOICE_PASSPHRASE secret yet. Encrypted options stay disabled until you add it.</span>';
-  } catch (e) { el.innerHTML = '<span class="pill red">check failed</span> <span style="color:var(--muted)">' + e.message + ' (the token may need Secrets read permission)</span>'; }
+    const meta = await getSecretMeta("VOICE_PASSPHRASE");
+    secretExists = !!meta;
+    del.style.display = secretExists ? "" : "none";
+    save.textContent = secretExists ? "Replace secret" : "Set secret";
+    document.getElementById("secret-label").textContent = secretExists ? "New passphrase (replaces the current one)" : "Passphrase";
+    el.innerHTML = secretExists
+      ? '<span class="pill green">unlocked</span> <span style="color:var(--muted)">VOICE_PASSPHRASE is set' + (meta.updated_at ? ' · updated ' + new Date(meta.updated_at).toLocaleDateString() : '') + '. Its value is never shown.</span>'
+      : '<span class="pill amber">locked</span> <span style="color:var(--muted)">No VOICE_PASSPHRASE secret yet. Set one below to unlock encrypted mode.</span>';
+  } catch (e) { el.innerHTML = '<span class="pill red">check failed</span> <span style="color:var(--muted)">' + e.message + ' (the token needs Secrets read and write)</span>'; }
 }
-document.getElementById("token-save").addEventListener("click", async () => {
-  const v = document.getElementById("token-input").value.trim();
+async function saveToken() {
+  const input = document.getElementById("token-input");
+  const v = input.value.trim();
   if (!v) return toast("Paste a token first.", "err");
-  setToken(v); paintConn(); await paintToken(); await paintSecret();
+  setToken(v); input.value = ""; paintConn(); await paintToken(); await paintSecret();
   toast("Token connected.", "ok");
+}
+document.getElementById("token-save").addEventListener("click", saveToken);
+document.getElementById("token-replace").addEventListener("click", () => {
+  document.getElementById("token-form").style.display = "";
+  document.getElementById("token-save").style.display = "";
+  document.getElementById("token-save").textContent = "Save replacement";
+  document.getElementById("token-label").textContent = "Replacement token (the current one is never shown)";
+  document.getElementById("token-input").focus();
 });
-document.getElementById("token-clear").addEventListener("click", () => {
+document.getElementById("token-clear").addEventListener("click", e => confirmTap(e.currentTarget, "Remove token", () => {
   setToken(""); paintConn(); paintToken(); paintSecret(); toast("Token removed from this browser.");
+}));
+document.getElementById("secret-gen").addEventListener("click", () => {
+  const input = document.getElementById("secret-input");
+  input.value = generatePassphrase();
+  input.type = "password";
+  document.getElementById("secret-gen-note").style.display = "";
+  document.getElementById("secret-show").style.display = "";
+  toast("Passphrase generated. Save your copy now.");
 });
+document.getElementById("secret-show").addEventListener("click", e => {
+  const input = document.getElementById("secret-input");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  e.currentTarget.textContent = show ? "Hide" : "Show once";
+});
+document.getElementById("secret-save").addEventListener("click", async e => {
+  const input = document.getElementById("secret-input");
+  const v = input.value;
+  if (!token()) return toast("Connect your token first.", "err");
+  if (v.length < 12) return toast("Use a passphrase of at least 12 characters.", "err");
+  const btn = e.currentTarget; btn.disabled = true; btn.textContent = "Sealing…";
+  try {
+    await putSecret("VOICE_PASSPHRASE", v);
+    input.value = ""; input.type = "password";
+    document.getElementById("secret-gen-note").style.display = "none";
+    document.getElementById("secret-show").style.display = "none";
+    await paintSecret(); await paintToken();
+    toast(secretExists ? "Secret replaced. Encrypted mode stays unlocked." : "Secret set. Encrypted mode is unlocked.", "ok");
+  } catch (err) { toast("Could not set the secret: " + err.message, "err"); }
+  btn.disabled = false; btn.textContent = secretExists ? "Replace secret" : "Set secret";
+});
+document.getElementById("secret-delete").addEventListener("click", e => confirmTap(e.currentTarget, "Delete secret", async () => {
+  try { await deleteSecret("VOICE_PASSPHRASE"); await paintSecret(); await paintToken(); toast("Secret deleted. Encrypted mode is off until a new passphrase is set."); }
+  catch (err) { toast("Could not delete the secret: " + err.message, "err"); }
+}));
 document.getElementById("secret-recheck").addEventListener("click", paintSecret);
 paintToken(); paintSecret();
 </script>
