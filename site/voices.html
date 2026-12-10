@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Voices — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d9a441'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=9">
+<link rel="stylesheet" href="assets/style.css?v=10">
 </head>
 <body>
 <nav class="topnav">
@@ -114,7 +114,7 @@
   <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
 </nav>
 <div id="toasts"></div>
-<script src="assets/api.js?v=9"></script>
+<script src="assets/api.js?v=10"></script>
 <script>
 initReveals();
 initModeToggle("mic-mode"); initModeToggle("v-mode");
@@ -323,6 +323,7 @@ async function loadVoices() {
         <h2>${v.name}</h2>
         <p>${v.rvc_trained ? "Premium RVC model trained" : "Instant Seed-VC clone"} · ${v.sessions || 1} session(s)</p>
         <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
+          ${v.default ? '<span class="pill gold">default voice</span>' : ''}
           ${v.encrypted ? '<span class="pill gold">encrypted</span>' : '<span class="pill">open</span>'}
           ${v.rvc_trained ? '<span class="pill green">RVC trained</span>' : '<span class="pill">instant clone</span>'}
         </div>
@@ -330,6 +331,7 @@ async function loadVoices() {
         <div class="dataset-bar"><div class="dataset-fill" style="width:${pct}%"></div></div>
         <div class="row" style="margin-top:16px">
           <button class="btn small" onclick="trainVoice('${v.name.replace(/'/g, "")}')">Train RVC</button>
+          ${v.default ? '' : `<button class="btn small ghost" onclick="makeDefault('${v.name.replace(/'/g, "")}')">Make default</button>`}
           <button class="btn small ghost" onclick="renameVoice('${v.name.replace(/'/g, "")}')">Rename</button>
           <button class="btn small danger" onclick="removeVoice('${v.name.replace(/'/g, "")}')">Remove</button>
         </div>
@@ -347,14 +349,19 @@ async function trainVoice(name) {
     watchLatestRun("watch-" + slug, "train-rvc.yml");
   } catch (e) { toast(e.message, "err"); }
 }
+async function makeDefault(name) {
+  if (!token()) return toast("Connect your token in Settings first.", "err");
+  try { await dispatch("manage-voices.yml", { action: "set-default", voice_name: name }); toast(`${name} is becoming the default voice.`, "ok"); setTimeout(loadVoices, 8000); }
+  catch (e) { toast(e.message, "err"); }
+}
 async function renameVoice(name) {
   const nn = prompt(`New name for "${name}"`, name); if (!nn || nn === name) return;
-  try { await dispatch("manage-voices.yml", { action: "rename", voice: name, new_name: nn }); toast("Rename started.", "ok"); setTimeout(loadVoices, 8000); }
+  try { await dispatch("manage-voices.yml", { action: "rename", voice_name: name, new_name: nn }); toast("Rename started.", "ok"); setTimeout(loadVoices, 8000); }
   catch (e) { toast(e.message, "err"); }
 }
 async function removeVoice(name) {
   if (!confirm(`Remove voice "${name}" permanently?`)) return;
-  try { await dispatch("manage-voices.yml", { action: "remove", voice: name }); toast("Removal started.", "ok"); setTimeout(loadVoices, 8000); }
+  try { await dispatch("manage-voices.yml", { action: "remove", voice_name: name }); toast("Removal started.", "ok"); setTimeout(loadVoices, 8000); }
   catch (e) { toast(e.message, "err"); }
 }
 loadVoices(); setInterval(loadVoices, 20000);
