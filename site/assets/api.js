@@ -171,20 +171,24 @@ document.addEventListener("DOMContentLoaded", () => { paintConn(); });
 
 /* ---------- Cinematic helpers ---------- */
 function initReveals() {
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
-  document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+  const els = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) { els.forEach(el => el.classList.add("in")); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0, rootMargin: "0px 0px -6% 0px" });
+  els.forEach(el => io.observe(el));
+  // Safety net: anything already in view must never stay invisible
+  setTimeout(() => els.forEach(el => { if (!el.classList.contains("in") && el.getBoundingClientRect().top < innerHeight) el.classList.add("in"); }), 1600);
 }
 function initHeroWave(canvasId) {
   const c = document.getElementById(canvasId); if (!c) return;
-  const ctx = c.getContext("2d"); let t = 0;
+  const ctx = c.getContext("2d"); if (!ctx) return; let t = 0;
   const dpr = Math.min(1.5, devicePixelRatio || 1);
   function size() { const r = c.getBoundingClientRect(); c.width = r.width * dpr; c.height = r.height * dpr; }
   size(); addEventListener("resize", size);
   let visible = true;
-  new IntersectionObserver(es => es.forEach(e => visible = e.isIntersecting)).observe(c);
+  if ("IntersectionObserver" in window) new IntersectionObserver(es => es.forEach(e => visible = e.isIntersecting)).observe(c);
   (function frame() {
     requestAnimationFrame(frame);
-    if (!visible || document.hidden) return;
+    if (!visible || document.hidden || document.body.classList.contains("scrolling")) return;
     t += .016; const W = c.width, H = c.height; ctx.clearRect(0, 0, W, H);
     // drifting gold sparkles
     for (let i = 0; i < 42; i++) {
@@ -234,6 +238,28 @@ async function uploadBytesToRepo(path, arrayBuffer, message) {
     method: "PUT",
     body: JSON.stringify({ message, content: bufferToBase64(arrayBuffer), branch: REPO.branch, ...(sha ? { sha } : {}) })
   });
+}
+
+
+/* ---------- Run control + in-browser decrypt ---------- */
+async function rerunRun(runId) {
+  if (!token()) throw new Error("Connect your GitHub token in Settings first.");
+  await gh(repoPath(`/actions/runs/${runId}/rerun`), { method: "POST" });
+}
+async function cancelRun(runId) {
+  if (!token()) throw new Error("Connect your GitHub token in Settings first.");
+  await gh(repoPath(`/actions/runs/${runId}/cancel`), { method: "POST" });
+}
+async function decryptOpenSSL(arrayBuffer, passphrase) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const magic = new TextDecoder().decode(bytes.slice(0, 8));
+  if (magic !== "Salted__") throw new Error("This is not a SingCover sealed file.");
+  const salt = bytes.slice(8, 16), cipher = bytes.slice(16);
+  const keyMaterial = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 200000, hash: "SHA-256" }, keyMaterial, 384));
+  const key = await crypto.subtle.importKey("raw", bits.slice(0, 32), { name: "AES-CBC" }, false, ["decrypt"]);
+  try { return await crypto.subtle.decrypt({ name: "AES-CBC", iv: bits.slice(32, 48) }, key, cipher); }
+  catch (e) { throw new Error("Could not open it. Check the passphrase."); }
 }
 
 /* ---------- WAV encode + recording merge (mic studio) ---------- */
@@ -402,13 +428,13 @@ function initFx() {
     ch.after(d);
   });
   // Counters
-  const cio = new IntersectionObserver(es => es.forEach(e => {
+  const cio = ("IntersectionObserver" in window) ? new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return; cio.unobserve(e.target);
     const end = parseInt(e.target.textContent, 10); if (isNaN(end)) return;
     const t0 = performance.now(), dur = 900;
     (function step(t) { const p = Math.min(1, (t - t0) / dur); e.target.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); })(t0);
-  }), { threshold: .5 });
-  document.querySelectorAll(".stat-num").forEach(el => cio.observe(el));
+  }), { threshold: .5 }) : null;
+  if (cio) document.querySelectorAll(".stat-num").forEach(el => cio.observe(el));
   if (!fine || reduced) return;
   // Cursor glow (transform only)
   const glow = document.createElement("div"); glow.id = "cursor-glow"; document.body.appendChild(glow);
@@ -434,7 +460,7 @@ function initFx() {
 document.addEventListener("DOMContentLoaded", () => { try { initFx(); } catch (e) {} });
 
 /* Expose shared helpers across classic scripts */
-Object.assign(window, { REPO, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx });
+Object.assign(window, { REPO, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx, rerunRun, cancelRun, decryptOpenSSL });
 
 /* ---------- Custom dropdowns ---------- */
 function initSelects() {
@@ -462,8 +488,18 @@ function initSelects() {
       sel.selectedIndex = i; paint(); close();
       sel.dispatchEvent(new Event("change", { bubbles: true }));
     }
-    function open() { document.querySelectorAll(".dd.open").forEach(d => d !== wrap && d.classList.remove("open")); wrap.classList.add("open"); btn.setAttribute("aria-expanded", "true"); focusIdx = sel.selectedIndex; paint(); }
-    function close() { wrap.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); }
+    function open() {
+      document.querySelectorAll(".dd.open").forEach(d => { if (d !== wrap) { d.classList.remove("open"); const c = d.closest(".card"); if (c) c.classList.remove("dd-open"); } });
+      wrap.classList.add("open"); btn.setAttribute("aria-expanded", "true"); focusIdx = sel.selectedIndex; paint();
+      // Let the list escape the card's overflow clipping while open
+      const card = wrap.closest(".card"); if (card) card.classList.add("dd-open");
+      // Flip upward when the list would run past the viewport bottom (clear of the mobile bottom nav)
+      const r = btn.getBoundingClientRect();
+      const listH = Math.min(264, list.scrollHeight || 264);
+      const below = innerHeight - r.bottom - 96;
+      wrap.classList.toggle("up", listH > below && r.top > below);
+    }
+    function close() { wrap.classList.remove("open"); const card = wrap.closest(".card"); if (card && !card.querySelector(".dd.open")) card.classList.remove("dd-open"); btn.setAttribute("aria-expanded", "false"); }
     btn.addEventListener("click", () => wrap.classList.contains("open") ? close() : open());
     btn.addEventListener("keydown", e => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
