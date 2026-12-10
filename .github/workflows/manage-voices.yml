@@ -6,7 +6,7 @@ on:
       action:
         description: "Action"
         type: choice
-        options: [list, remove, rename]
+        options: [list, remove, rename, set-default]
         default: list
       voice_name:
         description: "Voice name (for remove / rename)"
@@ -37,6 +37,19 @@ jobs:
           import json, pathlib
           idx = [json.loads(p.read_text()) for p in sorted(pathlib.Path("voices").glob("*/profile.json"))]
           pathlib.Path("voices/index.json").write_text(json.dumps(idx, indent=2))
+          PY
+              ;;
+            set-default)
+              python3 - "$(slug '${{ inputs.voice_name }}')" <<'PY'
+          import json, pathlib, sys
+          target = sys.argv[1]
+          for q in sorted(pathlib.Path("voices").glob("*/profile.json")):
+              d = json.loads(q.read_text())
+              d["default"] = (q.parent.name == target)
+              q.write_text(json.dumps(d, indent=2))
+          idx = [json.loads(q.read_text()) for q in sorted(pathlib.Path("voices").glob("*/profile.json"))]
+          pathlib.Path("voices/index.json").write_text(json.dumps(idx, indent=2))
+          print(f"Default voice: {target}")
           PY
               ;;
             rename)

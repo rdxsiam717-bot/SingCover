@@ -35,9 +35,12 @@ on:
         type: choice
         options: [premium, preview]
         default: premium
+      save_sample_as:
+        description: "Optional: also save the converted WAV as a voice sample at inputs/voices/<this name> (for building language clones)"
+        required: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   convert:
@@ -102,6 +105,17 @@ jobs:
             --engine "${{ inputs.engine }}" --ambience "${{ inputs.ambience }}" \
             --pitch-shift "${{ inputs.pitch_shift }}" --quality "${{ inputs.quality }}" \
             $ENCRYPT_FLAG --out outputs/
+      - name: Save converted sample (optional)
+        if: inputs.save_sample_as != '' && inputs.output_mode == 'open'
+        run: |
+          WAV=$(ls outputs/*.wav | head -1)
+          mkdir -p inputs/voices
+          cp "$WAV" "inputs/voices/${{ inputs.save_sample_as }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add "inputs/voices/${{ inputs.save_sample_as }}"
+          git commit -m "Save converted voice sample: ${{ inputs.save_sample_as }}" || echo "nothing to commit"
+          git push
       - name: Upload result
         uses: actions/upload-artifact@v4
         with:
