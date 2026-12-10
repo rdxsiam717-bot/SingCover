@@ -21,7 +21,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 def slugify(name):
-    return "".join(c if c.isalnum() else "-" for c in name.strip().lower()).strip("-")
+    # Canonical slug: same rule as the site and workflows (runs of
+    # non-alphanumerics become one dash), so every surface agrees.
+    import re
+    return re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
 
 
 def clean(src, dst):
@@ -103,6 +106,19 @@ def main():
         ref = full[best:best + win]
     sf.write(str(vdir / "reference.wav"), ref, 44100)
 
+    # Voice demo: a clean 12-second preview for the website (open voices only;
+    # an encrypted voice never publishes a plain demo).
+    demo_seconds = 0
+    if not args.encrypt:
+        demo_wav = vdir / "demo.wav"
+        sf.write(str(demo_wav), ref[: 12 * 44100], 44100)
+        import subprocess as _sp
+        _sp.run(["ffmpeg", "-y", "-v", "error", "-i", str(demo_wav),
+                 "-af", "loudnorm=I=-16:TP=-1.5", "-codec:a", "libmp3lame",
+                 "-b:a", "128k", str(vdir / "demo.mp3")], check=True)
+        demo_wav.unlink()
+        demo_seconds = round(min(len(ref), 12 * 44100) / 44100, 1)
+
     # Seal dataset session + reference when encrypted.
     if args.encrypt:
         encrypt_file(session); session.unlink()
@@ -118,6 +134,8 @@ def main():
         "dataset_seconds": round(total_sec, 1), "sessions": sessions,
         "encrypted": bool(args.encrypt),
         "rvc_trained": (vdir / "rvc" / "model.pth").exists() or (vdir / "rvc" / "model.pth.enc").exists(),
+        "default": bool(existing.get("default", False)),
+        "demo": demo_seconds > 0, "demo_seconds": demo_seconds,
     }
     (vdir / "profile.json").write_text(json.dumps(profile, indent=2))
 

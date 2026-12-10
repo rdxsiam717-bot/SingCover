@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""SingCover narration: text -> expressive guide voice -> cloned voice.
+
+Script lines may carry emotion tags like [joyful] or [calm]. With
+--emotion-mode auto, each line's emotion is inferred from its wording,
+punctuation and situation cues, so the delivery follows the script's tone
+dynamically. The guide performance is generated with Edge neural voices,
+then converted into the saved clone with the same Seed-VC / RVC engine,
+performance restore and mastering as song conversion.
+"""
+import argparse, asyncio, json, re, shutil, subprocess, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from convert import convert_voice          # noqa: E402
+from restore import restore_performance    # noqa: E402
+from master import master                  # noqa: E402
+from quality_gate import run_quality_gate  # noqa: E402
+from voice_vault import prepare_voice, encrypt_file  # noqa: E402
+from pipeline import slugify, run          # noqa: E402
+
+TTS_VOICES = {
+    "en": "en-US-ChristopherNeural",
+    "hi": "hi-IN-MadhurNeural",
+    "bn": "bn-BD-PradeepNeural",
+}
+
+# Emotion -> Edge TTS prosody (rate %, pitch Hz, volume %) + pause after (s)
+EMOTIONS = {
+    "neutral":      ("+0%",  "+0Hz",  "+0%",  0.45),
+    "warm":         ("-4%",  "+2Hz",  "+0%",  0.55),
+    "calm":         ("-12%", "-2Hz",  "-5%",  0.70),
+    "gentle":       ("-14%", "+1Hz",  "-8%",  0.75),
+    "joyful":       ("+12%", "+6Hz",  "+5%",  0.40),
+    "excited":      ("+18%", "+9Hz",  "+10%", 0.35),
+    "serious":      ("-8%",  "-4Hz",  "+0%",  0.65),
+    "confident":    ("+2%",  "-2Hz",  "+5%",  0.50),
+    "storytelling": ("-6%",  "+2Hz",  "+0%",  0.80),
+    "sad":          ("-16%", "-5Hz",  "-10%", 0.90),
+    "hopeful":      ("-2%",  "+4Hz",  "+2%",  0.60),
+    "grateful":     ("-6%",  "+3Hz",  "+0%",  0.65),
+    "question":     ("+0%",  "+5Hz",  "+0%",  0.70),
+    "farewell":     ("-10%", "-1Hz",  "-3%",  0.85),
+    "announcement": ("+0%",  "-1Hz",  "+8%",  0.60),
+}
+
+AUTO_CUES = [
+    ("excited",      ["amazing", "incredible", "finally", "wow", "অসাধারণ", "অবশেষে", "वाह", "शानदार", "आखिरकार"]),
+    ("joyful",       ["happy", "joy", "celebrate", "wonderful", "delight", "আনন্দ", "খুশি", "উৎসব", "खुशी", "जश्न", "मज़ा"]),
+    ("sad",          ["sorry", "loss", "goodbye forever", "tears", "grief", "দুঃখ", "কষ্ট", "হারিয়ে", "दुख", "आँसू", "खो गया"]),
+    ("grateful",     ["thank", "grateful", "blessed", "ধন্যবাদ", "কৃতজ্ঞ", "धन्यवाद", "आभारी"]),
+    ("hopeful",      ["hope", "tomorrow", "dream", "believe", "আশা", "স্বপ্ন", "विश्वास", "उम्मीद", "सपना"]),
+    ("serious",      ["important", "warning", "must", "never forget", "গুরুত্বপূর্ণ", "সতর্ক", "महत्वपूर्ण", "चेतावनी"]),
+    ("calm",         ["breathe", "peace", "quiet", "relax", "শান্ত", "ধীরে", "शांत", "धीरे", "साँस"]),
+    ("storytelling", ["once upon", "long ago", "there was", "একদা", "একসময়", "एक समय", "बहुत पहले"]),
+    ("farewell",     ["goodbye", "farewell", "see you", "বিদায়", "আবার দেখা", "अलविदा", "फिर मिलेंगे"]),
+    ("announcement", ["announcing", "introducing", "welcome to", "ঘোষণা", "স্বাগতম", "घोषणा", "स्वागत"]),
+    ("warm",         ["welcome", "dear", "love", "friend", "প্রিয়", "ভালোবাসা", "प्यार", "दोस्त"]),
+]
+
+
+def detect_language(text: str) -> str:
+    if re.search(r"[\u0980-\u09FF]", text):
+        return "bn"
+    if re.search(r"[\u0900-\u097F]", text):
+        return "hi"
+    return "en"
+
+
+def auto_emotion(line: str) -> str:
+    low = line.lower()
+    for emotion, cues in AUTO_CUES:
+        if any(cue in low for cue in cues):
+            return emotion
+    if line.rstrip().endswith("?") or "?" in line:
+        return "question"
+    if line.count("!") >= 2:
+        return "excited"
+    if line.count("!") == 1:
+        return "joyful"
+    if "..." in line or "…" in line:
+        return "storytelling"
+    return "neutral"
+
+
+def parse_script(script: str, emotion_mode: str):
+    lines = []
+    current = "neutral"
+    for raw in script.splitlines():
+        text = raw.strip()
+        if not text:
+            continue
+        m = re.match(r"^\[([a-zA-Z ]+)\]\s*(.*)$", text)
+        if m and m.group(1).strip().lower() in EMOTIONS:
+            current = m.group(1).strip().lower()
+            text = m.group(2).strip()
+            if not text:
+                continue
+            lines.append({"text": text, "emotion": current, "source": "tag"})
+        elif emotion_mode == "auto":
+            lines.append({"text": text, "emotion": auto_emotion(text), "source": "auto"})
+        else:
+            lines.append({"text": text, "emotion": current, "source": "carried"})
+    return lines
+
+
+async def synth_line(text, voice, rate, pitch, volume, out_mp3):
+    import edge_tts
+    comm = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, volume=volume)
+    await comm.save(str(out_mp3))
+
+
+def build_guide(lines, language, work: Path) -> Path:
+    parts = []
+    for i, line in enumerate(lines):
+        rate, pitch, volume, pause = EMOTIONS[line["emotion"]]
+        mp3 = work / f"line-{i:03d}.mp3"
+        wav = work / f"line-{i:03d}.wav"
+        lang = language if language != "auto" else detect_language(line["text"])
+        asyncio.run(synth_line(line["text"], TTS_VOICES[lang], rate, pitch, volume, mp3))
+        run(["ffmpeg", "-y", "-v", "error", "-i", str(mp3), "-ar", "44100", "-ac", "1", str(wav)])
+        parts.append((wav, pause))
+        print(f"line {i+1}/{len(lines)} [{line['emotion']}] {line['text'][:60]}", flush=True)
+    # Concatenate with emotion-shaped pauses
+    concat_list = work / "concat.txt"
+    entries = []
+    for i, (wav, pause) in enumerate(parts):
+        entries.append(f"file '{wav.name}'")
+        if i < len(parts) - 1:
+            sil = work / f"sil-{i:03d}.wav"
+            run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                 "anullsrc=r=44100:cl=mono", "-t", str(pause), str(sil)])
+            entries.append(f"file '{sil.name}'")
+    concat_list.write_text("\n".join(entries))
+    guide = work / "guide.wav"
+    run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0",
+         "-i", str(concat_list), "-ar", "44100", "-ac", "1", str(guide)])
+    return guide
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--script-file", required=True, help="UTF-8 text file with the narration script")
+    ap.add_argument("--voice", required=True, help="saved voice name under voices/")
+    ap.add_argument("--language", default="auto", choices=["auto", "en", "bn", "hi"])
+    ap.add_argument("--emotion-mode", default="auto", choices=["script", "auto"],
+                    help="script: follow [emotion] tags; auto: infer emotion per line dynamically")
+    ap.add_argument("--engine", default="auto", choices=["auto", "seedvc", "rvc"])
+    ap.add_argument("--quality", default="premium", choices=["preview", "premium"])
+    ap.add_argument("--encrypt-output", action="store_true")
+    ap.add_argument("--out", default=str(ROOT / "outputs"))
+    args = ap.parse_args()
+
+    script = Path(args.script_file).read_text(encoding="utf-8")
+    lines = parse_script(script, args.emotion_mode)
+    if not lines:
+        sys.exit("Script is empty.")
+
+    voice_dir = ROOT / "voices" / slugify(args.voice)
+    if not (voice_dir / "profile.json").exists():
+        sys.exit(f"Voice '{args.voice}' not found. Run the Add Voice workflow first.")
+    profile = json.loads((voice_dir / "profile.json").read_text())
+
+    work = ROOT / "work"
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir(parents=True)
+    out_dir = Path(args.out); out_dir.mkdir(parents=True, exist_ok=True)
+
+    guide = build_guide(lines, args.language, work)
+    prepared_voice = prepare_voice(voice_dir, work)
+    converted = convert_voice(guide, prepared_voice, profile, work,
+                              engine=args.engine, quality=args.quality)
+    restored = restore_performance(converted, guide, work)
+    final = master(restored, work)
+
+    report = run_quality_gate(final, guide)
+    report["lines"] = lines
+    report["language"] = args.language
+    report["emotion_mode"] = args.emotion_mode
+    (out_dir / "narration__quality.json").write_text(json.dumps(report, indent=2, ensure_ascii=False))
+    if not report["pass"]:
+        print("WARNING: quality gate issues:", report["issues"], flush=True)
+
+    wav_out = out_dir / f"narration__{slugify(args.voice)}.wav"
+    mp3_out = out_dir / f"narration__{slugify(args.voice)}.mp3"
+    run(["ffmpeg", "-y", "-v", "error", "-i", str(final), "-ar", "44100", str(wav_out)])
+    run(["ffmpeg", "-y", "-v", "error", "-i", str(final), "-codec:a", "libmp3lame", "-q:a", "0", str(mp3_out)])
+    if args.encrypt_output:
+        for f in (wav_out, mp3_out):
+            encrypt_file(f); f.unlink()
+        print("Outputs encrypted (.enc).")
+    print(f"Done: {wav_out}  {mp3_out}")
+    print(json.dumps({k: report[k] for k in ("pass", "issues") if k in report}, indent=2))
+
+
+if __name__ == "__main__":
+    main()
