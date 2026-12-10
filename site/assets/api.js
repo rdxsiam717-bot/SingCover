@@ -119,7 +119,7 @@ async function refreshModeAvailability() {
     try {
       const names = await getSecretNames();
       available = names.includes("VOICE_PASSPHRASE");
-      reason = available ? "" : "Set the VOICE_PASSPHRASE secret in repo Settings to unlock.";
+      reason = available ? "" : "Set the VOICE_PASSPHRASE secret in Settings to unlock.";
     } catch (e) { reason = "Could not check secrets: " + e.message; }
   }
   opts.forEach(o => {
@@ -337,7 +337,7 @@ async function testConnection() {
   try { await gh(repoPath("/actions/workflows")); checks.push({ ok: true, label: "Actions access" }); }
   catch (e) { checks.push({ ok: false, label: "Actions access failed (needs Actions read/write): " + e.message }); }
   try { const names = await getSecretNames(); checks.push({ ok: true, label: names.includes("VOICE_PASSPHRASE") ? "Encrypted mode unlocked" : "Secret check works (encrypted still locked)" }); }
-  catch (e) { checks.push({ ok: false, label: "Secret check unavailable (add Secrets read-only to unlock detection)" }); }
+  catch (e) { checks.push({ ok: false, label: "Secret check unavailable (the token needs Secrets read and write)" }); }
   return checks;
 }
 function ensureToken() {
@@ -351,7 +351,7 @@ function ensureToken() {
         <p>Saving voices and starting conversions needs your GitHub token. It stays in this browser only.</p>
         <label class="f">Fine-grained token</label>
         <input type="password" id="tm-input" placeholder="github_pat_…">
-        <p class="hint">Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Repository: only SingCover. Permissions: Actions read/write, Contents read/write, Secrets read-only.</p>
+        <p class="hint">Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Repository: only SingCover. Permissions: Actions read/write, Contents read/write, Secrets read/write (so the studio can manage the passphrase secret for you).</p>
         <div id="tm-result" style="margin-top:10px;font-size:.9rem"></div>
         <div class="row" style="margin-top:16px">
           <button class="btn" id="tm-save">Connect</button>
@@ -460,7 +460,179 @@ function initFx() {
 document.addEventListener("DOMContentLoaded", () => { try { initFx(); } catch (e) {} });
 
 /* Expose shared helpers across classic scripts */
-Object.assign(window, { REPO, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx, rerunRun, cancelRun, decryptOpenSSL });
+
+/* ---------- Credential centre: GitHub secret management (sealed box) ----------
+   GitHub never returns secret values, so the studio can add, replace and
+   delete the passphrase secret without ever revealing the previous one.
+   Encryption is libsodium's sealed box (X25519 + XSalsa20-Poly1305),
+   implemented here in plain JS and verified against PyNaCl test vectors. */
+
+const _B2_IV = [0x6a09e667f3bcc908n,0xbb67ae8584caa73bn,0x3c6ef372fe94f82bn,0xa54ff53a5f1d36f1n,0x510e527fade682d1n,0x9b05688c2b3e6c1fn,0x1f83d9abfb41bd6bn,0x5be0cd19137e2179n];
+const _B2_SIGMA = [[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],[14,10,4,8,9,15,13,6,1,12,0,2,11,7,5,3],[11,8,12,0,5,2,15,13,10,14,3,6,7,1,9,4],[7,9,3,1,13,12,11,14,2,6,5,10,4,0,15,8],[9,0,5,7,2,4,10,15,14,1,11,12,6,8,3,13],[2,12,6,10,0,11,8,3,4,13,7,5,15,14,1,9],[12,5,1,15,14,13,4,10,0,7,6,3,9,2,8,11],[13,11,7,14,12,1,3,9,5,0,15,4,8,6,2,10],[6,15,14,9,11,3,0,8,12,2,13,7,1,4,10,5],[10,2,8,4,7,6,1,5,15,11,9,14,3,12,13,0],[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],[14,10,4,8,9,15,13,6,1,12,0,2,11,7,5,3]];
+const _M64 = (1n << 64n) - 1n;
+function _rotr64(x, n) { return ((x >> BigInt(n)) | (x << BigInt(64 - n))) & _M64; }
+function blake2b(input, outlen) {
+  const h = _B2_IV.slice();
+  h[0] ^= 0x01010000n ^ BigInt(outlen);
+  const m = new Array(16), v = new Array(16);
+  const G = (a, b, c, d, x, y) => {
+    v[a] = (v[a] + v[b] + x) & _M64; v[d] = _rotr64(v[d] ^ v[a], 32);
+    v[c] = (v[c] + v[d]) & _M64;     v[b] = _rotr64(v[b] ^ v[c], 24);
+    v[a] = (v[a] + v[b] + y) & _M64; v[d] = _rotr64(v[d] ^ v[a], 16);
+    v[c] = (v[c] + v[d]) & _M64;     v[b] = _rotr64(v[b] ^ v[c], 63);
+  };
+  const compress = (block, t0, t1, last) => {
+    for (let i = 0; i < 16; i++) { let w = 0n; for (let j = 7; j >= 0; j--) w = (w << 8n) | BigInt(block[i * 8 + j]); m[i] = w; }
+    for (let i = 0; i < 8; i++) { v[i] = h[i]; v[i + 8] = _B2_IV[i]; }
+    v[12] ^= t0; v[13] ^= t1; if (last) v[14] = ~v[14] & _M64;
+    for (let r = 0; r < 12; r++) {
+      const s = _B2_SIGMA[r];
+      G(0,4,8,12,m[s[0]],m[s[1]]); G(1,5,9,13,m[s[2]],m[s[3]]); G(2,6,10,14,m[s[4]],m[s[5]]); G(3,7,11,15,m[s[6]],m[s[7]]);
+      G(0,5,10,15,m[s[8]],m[s[9]]); G(1,6,11,12,m[s[10]],m[s[11]]); G(2,7,8,13,m[s[12]],m[s[13]]); G(3,4,9,14,m[s[14]],m[s[15]]);
+    }
+    for (let i = 0; i < 8; i++) h[i] ^= v[i] ^ v[i + 8];
+  };
+  let off = 0, t = 0n;
+  while (input.length - off > 128) { t += 128n; compress(input.subarray(off, off + 128), t & _M64, (t >> 64n) & _M64, false); off += 128; }
+  const lastBlock = new Uint8Array(128);
+  lastBlock.set(input.subarray(off));
+  t += BigInt(input.length - off);
+  compress(lastBlock, t & _M64, (t >> 64n) & _M64, true);
+  const out = new Uint8Array(outlen);
+  for (let i = 0; i < outlen; i++) out[i] = Number((h[i >> 3] >> BigInt(8 * (i & 7))) & 0xffn);
+  return out;
+}
+
+function _leToBig(bytes) { let n = 0n; for (let i = bytes.length - 1; i >= 0; i--) n = (n << 8n) | BigInt(bytes[i]); return n; }
+function _bigToLe(n, len) { const out = new Uint8Array(len); for (let i = 0; i < len; i++) { out[i] = Number(n & 0xffn); n >>= 8n; } return out; }
+function x25519(scalarBytes, uBytes) {
+  const p = (1n << 255n) - 19n;
+  const k = new Uint8Array(scalarBytes);
+  k[0] &= 248; k[31] &= 127; k[31] |= 64;
+  const n = _leToBig(k);
+  const x1 = _leToBig(uBytes) & ((1n << 255n) - 1n);
+  let x2 = 1n, z2 = 0n, x3 = x1, z3 = 1n, swap = 0n;
+  const mod = a => ((a % p) + p) % p;
+  const inv = a => { let r = 1n, b = mod(a), e = p - 2n; while (e > 0n) { if (e & 1n) r = (r * b) % p; b = (b * b) % p; e >>= 1n; } return r; };
+  for (let t = 254; t >= 0; t--) {
+    const bit = (n >> BigInt(t)) & 1n;
+    swap ^= bit;
+    if (swap === 1n) { [x2, x3] = [x3, x2]; [z2, z3] = [z3, z2]; }
+    swap = bit;
+    const A = mod(x2 + z2), AA = mod(A * A), B = mod(x2 - z2), BB = mod(B * B);
+    const E = mod(AA - BB), C = mod(x3 + z3), D = mod(x3 - z3);
+    const DA = mod(D * A), CB = mod(C * B);
+    x3 = mod((DA + CB) * (DA + CB));
+    z3 = mod(x1 * mod((DA - CB) * (DA - CB)));
+    x2 = mod(AA * BB);
+    z2 = mod(E * mod(AA + 121665n * E));
+  }
+  if (swap === 1n) { [x2, x3] = [x3, x2]; [z2, z3] = [z3, z2]; }
+  return _bigToLe(mod(x2 * inv(z2)), 32);
+}
+
+const _SIGMA = new TextEncoder().encode("expand 32-byte k");
+function _ld32(x, i) { return (x[i] | (x[i+1] << 8) | (x[i+2] << 16) | (x[i+3] << 24)) >>> 0; }
+function _st32(x, j, u) { x[j] = u & 255; x[j+1] = (u >>> 8) & 255; x[j+2] = (u >>> 16) & 255; x[j+3] = (u >>> 24) & 255; }
+function _salsaCore(inp, k, hsalsa) {
+  const x = new Uint32Array(16), y = new Uint32Array(16);
+  for (let i = 0; i < 4; i++) { x[5*i] = _ld32(_SIGMA, 4*i); x[1+i] = _ld32(k, 4*i); x[6+i] = _ld32(inp, 4*i); x[11+i] = _ld32(k, 16+4*i); }
+  y.set(x);
+  const L = (v, c) => ((v << c) | (v >>> (32 - c))) >>> 0;
+  const QR = (a, b, c, d) => {
+    x[b] ^= L((x[a] + x[d]) >>> 0, 7);
+    x[c] ^= L((x[b] + x[a]) >>> 0, 9);
+    x[d] ^= L((x[c] + x[b]) >>> 0, 13);
+    x[a] ^= L((x[d] + x[c]) >>> 0, 18);
+  };
+  for (let r = 0; r < 10; r++) {
+    QR(0,4,8,12); QR(5,9,13,1); QR(10,14,2,6); QR(15,3,7,11);
+    QR(0,1,2,3); QR(5,6,7,4); QR(10,11,8,9); QR(15,12,13,14);
+  }
+  const out = new Uint8Array(hsalsa ? 32 : 64);
+  if (hsalsa) {
+    for (let i = 0; i < 16; i++) x[i] = (x[i] + y[i]) >>> 0;
+    for (let i = 0; i < 4; i++) { x[5*i] = (x[5*i] - _ld32(_SIGMA, 4*i)) >>> 0; x[6+i] = (x[6+i] - _ld32(inp, 4*i)) >>> 0; }
+    for (let i = 0; i < 4; i++) { _st32(out, 4*i, x[5*i]); _st32(out, 16 + 4*i, x[6+i]); }
+  } else {
+    for (let i = 0; i < 16; i++) _st32(out, 4*i, (x[i] + y[i]) >>> 0);
+  }
+  return out;
+}
+function _xsalsaStream(len, nonce24, key32) {
+  const sub = _salsaCore(nonce24.subarray(0, 16), key32, true);
+  const out = new Uint8Array(len);
+  let done = 0, counter = 0n;
+  while (done < len) {
+    const inp = new Uint8Array(16);
+    inp.set(nonce24.subarray(16, 24), 0);
+    inp.set(_bigToLe(counter, 8), 8);
+    const block = _salsaCore(inp, sub, false);
+    const take = Math.min(64, len - done);
+    out.set(block.subarray(0, take), done);
+    done += take; counter += 1n;
+  }
+  return out;
+}
+function _poly1305(msg, key32) {
+  const p = (1n << 130n) - 5n;
+  const r = _leToBig(key32.subarray(0, 16)) & 0x0ffffffc0ffffffc0ffffffc0fffffffn;
+  const s = _leToBig(key32.subarray(16, 32));
+  let acc = 0n;
+  for (let i = 0; i < msg.length; i += 16) {
+    const block = msg.subarray(i, Math.min(i + 16, msg.length));
+    acc = ((acc + _leToBig(block) + (1n << BigInt(8 * block.length))) * r) % p;
+  }
+  return _bigToLe((acc + s) & ((1n << 128n) - 1n), 16);
+}
+function _secretbox(msg, nonce24, key32) {
+  const padded = new Uint8Array(msg.length + 32);
+  padded.set(msg, 32);
+  const stream = _xsalsaStream(padded.length, nonce24, key32);
+  const c = new Uint8Array(padded.length);
+  for (let i = 0; i < padded.length; i++) c[i] = padded[i] ^ stream[i];
+  const tag = _poly1305(c.subarray(32), c.subarray(0, 32));
+  const out = new Uint8Array(msg.length + 16);
+  out.set(tag, 0);
+  out.set(c.subarray(32), 16);
+  return out;
+}
+function sealedBoxEncrypt(msgBytes, recipientPkBytes) {
+  const esk = crypto.getRandomValues(new Uint8Array(32));
+  const epk = x25519(esk, _bigToLe(9n, 32));
+  const nonceInput = new Uint8Array(64);
+  nonceInput.set(epk, 0); nonceInput.set(recipientPkBytes, 32);
+  const nonce = blake2b(nonceInput, 24);
+  const shared = x25519(esk, recipientPkBytes);
+  const boxKey = _salsaCore(new Uint8Array(16), shared, true);
+  const boxed = _secretbox(msgBytes, nonce, boxKey);
+  const out = new Uint8Array(32 + boxed.length);
+  out.set(epk, 0); out.set(boxed, 32);
+  return out;
+}
+function _b64ToBytes(b64) { const bin = atob(b64); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+
+async function getSecretMeta(name) {
+  try { return await gh(repoPath(`/actions/secrets/${name}`)); } catch (e) { return null; }
+}
+async function putSecret(name, value) {
+  if (!token()) throw new Error("Connect your GitHub token in Settings first.");
+  const pk = await gh(repoPath("/actions/secrets/public-key"));
+  const sealed = sealedBoxEncrypt(new TextEncoder().encode(value), _b64ToBytes(pk.key));
+  await gh(repoPath(`/actions/secrets/${name}`), { method: "PUT", body: JSON.stringify({ encrypted_value: bufferToBase64(sealed.buffer), key_id: pk.key_id }) });
+}
+async function deleteSecret(name) {
+  if (!token()) throw new Error("Connect your GitHub token in Settings first.");
+  await gh(repoPath(`/actions/secrets/${name}`), { method: "DELETE" });
+}
+function generatePassphrase() {
+  const words = ["amber","harbour","velvet","cinder","meadow","quartz","willow","ember","saffron","cobalt","juniper","marble","onyx","prairie","sable","tundra","violet","walnut","zephyr","bramble","cedar","dune","flint","garnet","hazel","indigo","jasper","kestrel","linden","mosaic","nettle","orchid"];
+  const pick = () => words[crypto.getRandomValues(new Uint8Array(1))[0] % words.length];
+  const num = 100 + (crypto.getRandomValues(new Uint16Array(1))[0] % 900);
+  return `${pick()}-${pick()}-${pick()}-${pick()}-${num}`;
+}
+
+Object.assign(window, { REPO, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx, rerunRun, cancelRun, decryptOpenSSL, getSecretMeta, putSecret, deleteSecret, generatePassphrase, sealedBoxEncrypt });
 
 /* ---------- Custom dropdowns ---------- */
 function initSelects() {
