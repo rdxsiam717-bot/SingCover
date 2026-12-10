@@ -132,6 +132,9 @@ async function fetchResultAudio(runId) {
     if (sealed.length) throw new Error("This result is sealed (encrypted). Download the .enc file and open it in the decrypt panel on the Runs page.");
     throw new Error("No audio found in this result.");
   }
+  let engineUsed = null;
+  const q = entries.find(e => /quality\.json$/i.test(e.name));
+  if (q) { try { engineUsed = JSON.parse(new TextDecoder().decode(q.data)).engine_used || null; } catch (e) {} }
   const pick = audio.find(e => /\.mp3$/i.test(e.name)) || audio[0];
   const type = /\.mp3$/i.test(pick.name) ? "audio/mpeg" : "audio/wav";
   const blob = new Blob([pick.data], { type });
@@ -140,7 +143,7 @@ async function fetchResultAudio(runId) {
     url: URL.createObjectURL(blob), name: pick.name.split("/").pop(), size: pick.data.length,
     wavUrl: wav ? URL.createObjectURL(new Blob([wav.data], { type: "audio/wav" })) : null,
     wavName: wav ? wav.name.split("/").pop() : null,
-    artifactId: arts[0].id, artifactName: arts[0].name
+    artifactId: arts[0].id, artifactName: arts[0].name, engineUsed
   };
 }
 function voiceDemoUrl(v) {
@@ -160,7 +163,7 @@ async function renderResultPlayer(container, runId) {
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
         <a class="btn small" href="${r.url}" download="${r.name}">Download ${r.name.endsWith(".mp3") ? "MP3" : "audio"}</a>
         ${r.wavUrl ? `<a class="btn small ghost" href="${r.wavUrl}" download="${r.wavName}">Download WAV</a>` : ""}
-        <span style="color:var(--muted);font-size:.82rem">${r.name} · ${(r.size / 1048576).toFixed(1)} MB</span>
+        <span style="color:var(--muted);font-size:.82rem">${r.name} · ${(r.size / 1048576).toFixed(1)} MB${r.engineUsed ? ` · Engine: ${r.engineUsed}` : ""}</span>
       </div>`;
   } catch (e) {
     container.innerHTML = `<p style="color:var(--rose);font-size:.88rem">${e.message}</p>`;
@@ -269,7 +272,9 @@ function initReveals() {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0, rootMargin: "0px 0px -6% 0px" });
   els.forEach(el => io.observe(el));
   // Safety net: anything already in view must never stay invisible
-  setTimeout(() => els.forEach(el => { if (!el.classList.contains("in") && el.getBoundingClientRect().top < innerHeight) el.classList.add("in"); }), 1600);
+  const revealVisible = () => els.forEach(el => { if (!el.classList.contains("in") && el.getBoundingClientRect().top < innerHeight * 0.98) el.classList.add("in"); });
+  requestAnimationFrame(revealVisible);
+  setTimeout(revealVisible, 700);
 }
 function initHeroWave(canvasId) {
   const c = document.getElementById(canvasId); if (!c) return;
@@ -474,11 +479,13 @@ function runRow(run) {
   const title = run.display_title || run.name || "Run";
   const when = run.status === "completed" ? ago(run.updated_at) : elapsed(run);
   return `<div class="run-row">
-    <div class="run-main"><div class="run-title">${title}</div>
-    <div class="run-meta">${run.name || ""} · #${run.run_number} · ${when}</div></div>
-    ${runPill(run)}
-    <a class="btn small ghost" href="${run.html_url}" target="_blank" rel="noopener">Open</a>
-    ${run.status !== "completed" ? `<div data-prog="${run.id}" style="flex-basis:100%"></div>` : ""}
+    <div class="run-top">
+      <div class="run-main"><div class="run-title">${title}</div>
+      <div class="run-meta">${run.name || ""} · #${run.run_number} · ${when}</div></div>
+      <div class="run-side">${runPill(run)}
+      <a class="btn small ghost" href="${run.html_url}" target="_blank" rel="noopener">Open</a></div>
+    </div>
+    ${run.status !== "completed" ? `<div data-prog="${run.id}"></div>` : ""}
   </div>`;
 }
 function watchLatestRun(elId, workflowFile) {
