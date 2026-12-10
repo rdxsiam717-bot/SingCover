@@ -14,7 +14,7 @@ loses the take. The engine that actually produced the audio is reported.
 Conversion is chunked at silence boundaries and crossfaded, so phrasing,
 breaths and timing stay exactly where the original singer put them.
 """
-import os, subprocess, sys
+import os, subprocess, sys, time
 from pathlib import Path
 
 
@@ -95,8 +95,12 @@ def _seedvc(vocal: Path, reference: Path, work: Path, pitch_shift: int, quality:
         _run([sys.executable, "-m", "pip", "install", "-q", "-r", str(repo / "requirements.txt")])
     steps = "40" if quality == "premium" else "20"
     chunks, spans, total_samples = _chunks(vocal, work)
+    deadline = time.time() + int(os.environ.get("SEEDVC_DEADLINE_SEC", "2700"))
     outs = []
     for chunk in chunks:
+        if time.time() > deadline:
+            raise RuntimeError("Seed-VC exceeded its time budget on this runner; "
+                               "falling back to a faster engine")
         out_dir = work / f"sv_{chunk.stem}"; out_dir.mkdir(exist_ok=True)
         _run([sys.executable, str(repo / "inference.py"),
               "--source", str(chunk), "--target", str(reference),
@@ -159,7 +163,18 @@ def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Pa
     return _place(parts, spans, total, work)
 
 
-ENGINE_CHAIN = ["rvc", "seedvc", "openvoice"]
+def _gpu_available() -> bool:
+    try:
+        import torch
+        return bool(torch.cuda.is_available())
+    except Exception:
+        return False
+
+
+# On CPU runners Seed-VC diffusion is far too slow for long takes
+# (measured ~334 s/step on GitHub's free CPU), so the fast engines lead
+# and Seed-VC becomes the last resort. On GPU, Seed-VC leads for singing.
+ENGINE_CHAIN = ["rvc", "seedvc", "openvoice"] if _gpu_available() else ["rvc", "openvoice", "seedvc"]
 
 
 def _try_engine(engine, vocal, voice_dir, work, pitch_shift, quality):
