@@ -6,7 +6,7 @@
 <title>SingCover — Every song. Your voice.</title>
 <meta name="description" content="SingCover strips any song to its bare vocal and re-sings it in your cloned voice. Cinematic. Private. Yours.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d9a441'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=15">
+<link rel="stylesheet" href="assets/style.css?v=16">
 </head>
 <body>
 <nav class="topnav">
@@ -27,7 +27,6 @@
     <a class="btn" href="convert.html">Convert a song</a>
     <a class="btn ghost" href="voices.html">Record your voice</a>
   </div>
-  <div class="scroll-cue">Scroll</div>
 </header>
 
 <div class="marquee"><div class="marquee-track" id="marquee"></div></div>
@@ -73,7 +72,7 @@
   <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
 </nav>
 <div id="toasts"></div>
-<script src="assets/api.js?v=15"></script>
+<script src="assets/api.js?v=16"></script>
 <script>
 const words = ["vocal separation","voice cloning","mic studio","RVC training","AES-256 vault","natural ambience","studio mastering","quality gate"];
 document.getElementById("marquee").innerHTML = [...words, ...words].map(w => `<span><b>✦</b> ${w}</span>`).join("");

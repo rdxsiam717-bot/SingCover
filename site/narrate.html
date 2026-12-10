@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Narrate — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23e3aa3e'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=15">
+<link rel="stylesheet" href="assets/style.css?v=16">
 </head>
 <body>
 <nav class="topnav">
@@ -23,14 +23,18 @@
 </header>
 
 <main class="wrap">
-  <div class="convert-grid">
+  <div class="narrate-grid">
     <div class="convert-col">
       <section class="card step-card reveal">
         <div class="step-head"><span class="step-chip" id="chip-script">1</span><div><h2>The script</h2><p>One sentence per line. Tag a line with an emotion, or let the delivery follow the words.</p></div></div>
-        <div class="field">
+        <div class="field script-editor">
           <label class="f" for="script">Script</label>
           <textarea id="script" rows="9" placeholder="[warm] Welcome, and thank you for being here today.&#10;[storytelling] Once upon a time, in a small town by the river...&#10;আজ আমরা একটি নতুন যাত্রা শুরু করছি।&#10;यह कहानी हर उस इंसान के लिए है जो हार नहीं मानता।"></textarea>
           <p class="hint"><span id="script-meta">0 lines · 0 characters</span>. Mixed languages work — each line is detected on its own.</p>
+          <div class="script-tools">
+            <button type="button" class="btn small ghost" id="sample-script">Load sample script</button>
+            <button type="button" class="btn small ghost" id="clear-script">Clear</button>
+          </div>
         </div>
         <div class="field">
           <label class="f">Insert emotion tag</label>
@@ -75,6 +79,19 @@
           </select>
         </div>
         <div class="field">
+          <label class="f" for="engine">Voice engine</label>
+          <select id="engine">
+            <option value="auto" selected>Auto — best engine, automatic fallback</option>
+            <option value="chatterbox">Chatterbox — expressive clone performance</option>
+            <option value="xtts">XTTS v2 — multilingual clone (English, Hindi)</option>
+            <option value="studio">Studio chain — guide voice + conversion</option>
+            <option value="seedvc">Seed-VC conversion</option>
+            <option value="rvc">RVC conversion (trained voices)</option>
+            <option value="openvoice">OpenVoice conversion</option>
+          </select>
+          <p class="engine-note">Auto performs with Chatterbox first, then XTTS, then the studio conversion chain. If an engine fails, the next takes over automatically and the result tells you which engine spoke.</p>
+        </div>
+        <div class="field">
           <label class="f">Result storage</label>
           <div class="mode-toggle" id="output-mode">
             <button type="button" data-mode="open" class="on">Open</button>
@@ -96,6 +113,7 @@
         <div class="sum-row"><span>Voice</span><b id="sum-voice">—</b></div>
         <div class="sum-row"><span>Language</span><b id="sum-lang">Auto-detect</b></div>
         <div class="sum-row"><span>Emotion</span><b id="sum-emotion">Dynamic</b></div>
+        <div class="sum-row"><span>Engine</span><b id="sum-engine">Auto</b></div>
         <div class="sum-row"><span>Lines</span><b id="sum-lines">0</b></div>
         <div class="sum-row"><span>Storage</span><b id="sum-mode">Open</b></div>
         <button class="btn big" id="go" style="width:100%;margin-top:16px">Create narration</button>
@@ -116,7 +134,7 @@
 </nav>
 
 <div id="toasts"></div>
-<script src="assets/api.js?v=15"></script>
+<script src="assets/api.js?v=16"></script>
 <script>
 const $ = id => document.getElementById(id);
 const EMOTIONS = ["neutral","warm","calm","gentle","joyful","excited","serious","confident","storytelling","sad","hopeful","grateful","question","farewell","announcement"];
@@ -197,6 +215,7 @@ function paintSummary() {
   $("sum-voice").textContent = $("voice-select").value ? selLabel("voice-select") : "—";
   $("sum-lang").textContent = selLabel("language");
   $("sum-emotion").textContent = emotionMode === "auto" ? "Dynamic" : "Follow my tags";
+  $("sum-engine").textContent = selLabel("engine").split(" — ")[0];
   $("sum-mode").textContent = modeValue("output-mode") === "encrypted" ? "Encrypted" : "Open";
   $("chip-voice").classList.toggle("done", !!$("voice-select").value);
   paintPreview();
@@ -236,7 +255,7 @@ async function loadVoices() {
   sel.dispatchEvent(new Event("change", { bubbles: true }));
   paintSummary();
 }
-["script", "voice-select", "language", "quality"].forEach(id => {
+["script", "voice-select", "language", "quality", "engine"].forEach(id => {
   $(id).addEventListener("input", paintSummary);
   $(id).addEventListener("change", paintSummary);
 });
@@ -285,6 +304,11 @@ async function watchLatest(sinceIso) {
     if (run.conclusion === "success") renderResultPlayer($("narrate-player"), run.id);
   }
 }
+$("sample-script").addEventListener("click", () => {
+  $("script").value = "[warm] Welcome, and thank you for being here today.\n[storytelling] Once upon a time, in a small town by the river, a young singer practised every dawn...\n[hopeful] Tomorrow will be brighter, I truly believe it.\nআজ আমরা একটি নতুন যাত্রা শুরু করছি, আর এই যাত্রা আমাদের সবার।\nयह कहानी हर उस इंसान के लिए है जो हार नहीं मानता।\n[grateful] Thank you for listening, from my heart.";
+  paintSummary();
+});
+$("clear-script").addEventListener("click", () => { $("script").value = ""; paintSummary(); $("script").focus(); });
 $("go").addEventListener("click", async () => {
   const lines = parseLines();
   if (!lines.length) return toast("Write your script first.", "err");
@@ -297,7 +321,7 @@ $("go").addEventListener("click", async () => {
     await dispatch("narrate.yml", {
       script: $("script").value, voice,
       language: $("language").value, emotion_mode: emotionMode,
-      engine: "auto", quality: $("quality").value,
+      engine: $("engine").value, quality: $("quality").value,
       output_mode: modeValue("output-mode")
     });
     toast("Narration started. It appears below and on the Runs page.", "ok");
