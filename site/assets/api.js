@@ -78,6 +78,95 @@ async function downloadArtifact(artifactId, filename) {
   URL.revokeObjectURL(a.href);
 }
 
+
+/* ---------- Result player: unzip artifact in-browser, play + download ---------- */
+async function _inflateRaw(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function unzipEntries(arrayBuffer) {
+  const buf = new Uint8Array(arrayBuffer);
+  const dv = new DataView(arrayBuffer);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= 0 && i >= buf.length - 66000; i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("Result file could not be read.");
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const entries = [];
+  const dec = new TextDecoder();
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const commentLen = dv.getUint16(off + 32, true);
+    const localOff = dv.getUint32(off + 42, true);
+    const name = dec.decode(buf.subarray(off + 46, off + 46 + nameLen));
+    const lNameLen = dv.getUint16(localOff + 26, true);
+    const lExtraLen = dv.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const comp = buf.subarray(dataStart, dataStart + compSize);
+    let data;
+    if (method === 0) data = comp.slice();
+    else if (method === 8) data = await _inflateRaw(comp);
+    else throw new Error("Unsupported result compression.");
+    entries.push({ name, data });
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+async function fetchResultAudio(runId) {
+  const arts = await getRunArtifacts(runId);
+  if (!arts.length) throw new Error("This result has expired (GitHub keeps results for 90 days).");
+  const res = await fetch(API + repoPath(`/actions/artifacts/${arts[0].id}/zip`), {
+    headers: { Authorization: "Bearer " + token(), Accept: "application/vnd.github+json" }
+  });
+  if (!res.ok) throw new Error("Result fetch failed: " + res.status);
+  const entries = await unzipEntries(await res.arrayBuffer());
+  const audio = entries.filter(e => /\.(mp3|wav)$/i.test(e.name));
+  const sealed = entries.filter(e => /\.enc$/i.test(e.name));
+  if (!audio.length) {
+    if (sealed.length) throw new Error("This result is sealed (encrypted). Download the .enc file and open it in the decrypt panel on the Runs page.");
+    throw new Error("No audio found in this result.");
+  }
+  const pick = audio.find(e => /\.mp3$/i.test(e.name)) || audio[0];
+  const type = /\.mp3$/i.test(pick.name) ? "audio/mpeg" : "audio/wav";
+  const blob = new Blob([pick.data], { type });
+  const wav = audio.find(e => /\.wav$/i.test(e.name));
+  return {
+    url: URL.createObjectURL(blob), name: pick.name.split("/").pop(), size: pick.data.length,
+    wavUrl: wav ? URL.createObjectURL(new Blob([wav.data], { type: "audio/wav" })) : null,
+    wavName: wav ? wav.name.split("/").pop() : null,
+    artifactId: arts[0].id, artifactName: arts[0].name
+  };
+}
+function voiceDemoUrl(v) {
+  return `https://raw.githubusercontent.com/${REPO.owner}/${REPO.name}/${REPO.branch}/voices/${v.slug}/demo.mp3`;
+}
+function demoPlayerHtml(v) {
+  if (!v || v.encrypted || !v.demo) return "";
+  return `<audio controls preload="none" src="${voiceDemoUrl(v)}" style="width:100%;margin-top:10px"></audio>
+    <p style="color:var(--muted);font-size:.8rem;margin-top:4px">${v.name} demo · ${Math.round(v.demo_seconds || 12)} seconds</p>`;
+}
+async function renderResultPlayer(container, runId) {
+  container.innerHTML = '<div class="skel"></div><p style="color:var(--muted);font-size:.86rem;margin-top:8px">Fetching your audio…</p>';
+  try {
+    const r = await fetchResultAudio(runId);
+    container.innerHTML = `
+      <audio controls preload="metadata" src="${r.url}" style="width:100%;margin-top:6px"></audio>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+        <a class="btn small" href="${r.url}" download="${r.name}">Download ${r.name.endsWith(".mp3") ? "MP3" : "audio"}</a>
+        ${r.wavUrl ? `<a class="btn small ghost" href="${r.wavUrl}" download="${r.wavName}">Download WAV</a>` : ""}
+        <span style="color:var(--muted);font-size:.82rem">${r.name} · ${(r.size / 1048576).toFixed(1)} MB</span>
+      </div>`;
+  } catch (e) {
+    container.innerHTML = `<p style="color:var(--rose);font-size:.88rem">${e.message}</p>`;
+  }
+}
+
 function toast(msg, kind = "") {
   const box = document.getElementById("toasts");
   const el = document.createElement("div");
@@ -171,6 +260,10 @@ document.addEventListener("DOMContentLoaded", () => { paintConn(); });
 
 /* ---------- Cinematic helpers ---------- */
 function initReveals() {
+  document.querySelectorAll(".reveal").forEach((el, i) => {
+    const sibs = el.parentElement ? [...el.parentElement.querySelectorAll(":scope > .reveal")] : [el];
+    el.style.setProperty("--d", Math.min(240, Math.max(0, sibs.indexOf(el)) * 80) + "ms");
+  });
   const els = document.querySelectorAll(".reveal");
   if (!("IntersectionObserver" in window)) { els.forEach(el => el.classList.add("in")); return; }
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0, rootMargin: "0px 0px -6% 0px" });
@@ -181,7 +274,7 @@ function initReveals() {
 function initHeroWave(canvasId) {
   const c = document.getElementById(canvasId); if (!c) return;
   const ctx = c.getContext("2d"); if (!ctx) return; let t = 0;
-  const dpr = Math.min(1.5, devicePixelRatio || 1);
+  const dpr = Math.min(window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 1 : 1.5, devicePixelRatio || 1);
   function size() { const r = c.getBoundingClientRect(); c.width = r.width * dpr; c.height = r.height * dpr; }
   size(); addEventListener("resize", size);
   let visible = true;
@@ -293,6 +386,90 @@ async function mergeRecordings(blobs, targetRate = 44100, gapSec = .45) {
 }
 
 /* ---------- Run rows + live watcher ---------- */
+
+/* ---------- Real-time task progress ----------
+   GitHub reports each job step's state and timestamps. Progress is the
+   weighted share of finished steps, with the running step interpolated
+   by elapsed time against its typical duration (capped below 100% of
+   that step), so the percentage moves smoothly and honestly. */
+const STEP_RULES = [
+  [/run pipeline/i, 60, 1500, "Converting the voice"],
+  [/create narration/i, 60, 900, "Performing the narration"],
+  [/build voice profile/i, 55, 240, "Building the voice"],
+  [/train/i, 65, 3600, "Training the voice model"],
+  [/install dependencies/i, 14, 300, "Preparing the studio tools"],
+  [/install applio/i, 10, 600, "Preparing the premium engine"],
+  [/get song|fetch sample|write script/i, 3, 60, "Fetching the audio"],
+  [/upload result/i, 4, 60, "Packaging the result"],
+  [/save converted sample/i, 3, 45, "Saving the sample"],
+  [/commit/i, 4, 45, "Saving to the studio"],
+  [/validate/i, 1, 20, "Checking settings"],
+  [/checkout|set up|setup|complete job/i, 2, 30, "Starting the machine"],
+];
+function stepRule(name) {
+  for (const [re, w, secs, label] of STEP_RULES) if (re.test(name || "")) return { w, secs, label };
+  return { w: 5, secs: 120, label: name || "Working" };
+}
+function computeRunProgress(jobs, nowMs) {
+  const steps = [];
+  (jobs || []).forEach(j => (j.steps || []).forEach(st => steps.push(st)));
+  if (!steps.length) return { pct: 0, stage: "Queued — waiting for a machine", done: 0, total: 0 };
+  let totalW = 0, doneW = 0, done = 0, stage = "Working", running = null;
+  const now = nowMs || Date.now();
+  steps.forEach(st => {
+    const r = stepRule(st.name);
+    totalW += r.w;
+    if (st.status === "completed") { doneW += r.w; done++; }
+    else if (st.status === "in_progress") {
+      running = st; stage = r.label;
+      const started = st.started_at ? new Date(st.started_at).getTime() : now;
+      const frac = Math.min(0.95, Math.max(0.05, (now - started) / 1000 / r.secs));
+      doneW += r.w * frac;
+    }
+  });
+  const pct = Math.min(99, Math.round(100 * doneW / Math.max(totalW, 1)));
+  return { pct, stage, done, total: steps.length, running: running ? running.name : null };
+}
+async function getRunProgress(runId) {
+  const j = await gh(repoPath(`/actions/runs/${runId}/jobs?per_page=10`));
+  return computeRunProgress(j.jobs || []);
+}
+function progressHtml(p) {
+  return `<div class="prog">
+    <div class="prog-bar"><i style="width:${p.pct}%"></i></div>
+    <div class="prog-meta"><b>${p.pct}%</b><span>${p.stage}${p.total ? ` · step ${Math.min(p.done + 1, p.total)} of ${p.total}` : ""}</span></div>
+  </div>`;
+}
+async function fillProgressSlot(el, runId) {
+  try {
+    const p = await getRunProgress(runId);
+    const bar = el.querySelector(".prog-bar i");
+    const pctEl = el.querySelector(".prog-meta b");
+    const stageEl = el.querySelector(".prog-meta span");
+    if (bar && pctEl && stageEl) {
+      bar.style.width = p.pct + "%";
+      pctEl.textContent = p.pct + "%";
+      stageEl.textContent = `${p.stage}${p.total ? ` · step ${Math.min(p.done + 1, p.total)} of ${p.total}` : ""}`;
+    } else {
+      el.innerHTML = progressHtml(p);
+    }
+  } catch (e) {
+    if (!el.querySelector(".prog")) el.innerHTML = `<div class="prog-meta"><span>Progress unavailable right now</span></div>`;
+  }
+}
+let _progTimer = null;
+function initProgressSlots() {
+  const slots = document.querySelectorAll("[data-prog]");
+  slots.forEach(el => fillProgressSlot(el, +el.dataset.prog));
+  if (_progTimer) clearInterval(_progTimer);
+  if (slots.length) {
+    _progTimer = setInterval(() => {
+      if (document.hidden) return;
+      document.querySelectorAll("[data-prog]").forEach(el => fillProgressSlot(el, +el.dataset.prog));
+    }, 6000);
+  }
+}
+
 function runRow(run) {
   const title = run.display_title || run.name || "Run";
   const when = run.status === "completed" ? ago(run.updated_at) : elapsed(run);
@@ -301,6 +478,7 @@ function runRow(run) {
     <div class="run-meta">${run.name || ""} · #${run.run_number} · ${when}</div></div>
     ${runPill(run)}
     <a class="btn small ghost" href="${run.html_url}" target="_blank" rel="noopener">Open</a>
+    ${run.status !== "completed" ? `<div data-prog="${run.id}" style="flex-basis:100%"></div>` : ""}
   </div>`;
 }
 function watchLatestRun(elId, workflowFile) {
@@ -313,12 +491,20 @@ function watchLatestRun(elId, workflowFile) {
       const run = runs.find(r => (r.path || "").includes(workflowFile)) || runs[0];
       if (!run) { el.innerHTML = `<div class="empty">Waiting for the run to appear…</div>`; }
       else {
-        let extra = "";
-        if (run.status === "completed" && run.conclusion === "success") {
-          const arts = await getRunArtifacts(run.id).catch(() => []);
-          extra = arts.map(a => `<button class="btn small" style="margin-top:8px" onclick="downloadArtifact(${a.id},'${a.name.replace(/'/g, "")}')">Download ${a.name}</button>`).join(" ");
+        const sig = run.id + "|" + run.status + "|" + (run.conclusion || "");
+        if (el.dataset.sig !== sig) {
+          el.dataset.sig = sig;
+          let extra = "";
+          if (run.status === "completed" && run.conclusion === "success") {
+            const arts = await getRunArtifacts(run.id).catch(() => []);
+            extra = arts.map(a => `<button class="btn small" style="margin-top:8px" onclick="downloadArtifact(${a.id},'${a.name.replace(/'/g, "")}')">Download ${a.name}</button>`).join(" ");
+          }
+          el.innerHTML = runRow(run) + extra;
+          initProgressSlots();
+        } else {
+          const meta = el.querySelector(".run-meta");
+          if (meta) meta.textContent = `${run.name || ""} · #${run.run_number} · ${elapsed(run)}`;
         }
-        el.innerHTML = runRow(run) + extra;
         if (run.status === "completed") return;
       }
     } catch (e) { el.innerHTML = `<div class="empty">${e.message}</div>`; }
@@ -420,6 +606,26 @@ function initFx() {
   // Aurora backdrop
   const aur = document.createElement("div"); aur.className = "aurora"; aur.innerHTML = "<i></i><i></i><i></i>";
   document.body.appendChild(aur);
+  // Gentle parallax (transform only, slow, desktop-class pointers)
+  if (fine && !reduced) {
+    const px = [];
+    document.querySelectorAll(".chapter .num").forEach(el => px.push([el, 0.05]));
+    const heroInner = document.querySelector(".hero");
+    if (heroInner) px.push([heroInner, 0.03]);
+    let pTick = false;
+    const applyPx = () => {
+      const vh = innerHeight;
+      px.forEach(([el, sp]) => {
+        const r = el.getBoundingClientRect();
+        if (r.bottom < -80 || r.top > vh + 80) return;
+        const off = (r.top + r.height / 2 - vh / 2) * -sp;
+        el.style.transform = `translateY(${off.toFixed(1)}px)`;
+      });
+      pTick = false;
+    };
+    addEventListener("scroll", () => { if (!pTick) { pTick = true; requestAnimationFrame(applyPx); } }, { passive: true });
+    applyPx();
+  }
   // Wave dividers after chapters
   document.querySelectorAll(".chapter").forEach(ch => {
     const d = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -436,6 +642,11 @@ function initFx() {
   }), { threshold: .5 }) : null;
   if (cio) document.querySelectorAll(".stat-num").forEach(el => cio.observe(el));
   if (!fine || reduced) return;
+  // Wave dividers draw in when seen
+  if ("IntersectionObserver" in window) {
+    const wio = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); wio.unobserve(e.target); } }), { threshold: 0.4 });
+    document.querySelectorAll(".wave-divider").forEach(d => wio.observe(d));
+  }
   // Cursor glow (transform only)
   const glow = document.createElement("div"); glow.id = "cursor-glow"; document.body.appendChild(glow);
   let gx = innerWidth / 2, gy = innerHeight / 3, tx = gx, ty = gy;
@@ -632,7 +843,7 @@ function generatePassphrase() {
   return `${pick()}-${pick()}-${pick()}-${pick()}-${num}`;
 }
 
-Object.assign(window, { REPO, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx, rerunRun, cancelRun, decryptOpenSSL, getSecretMeta, putSecret, deleteSecret, generatePassphrase, sealedBoxEncrypt });
+Object.assign(window, { REPO, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx, rerunRun, cancelRun, decryptOpenSSL, getSecretMeta, putSecret, deleteSecret, generatePassphrase, sealedBoxEncrypt, unzipEntries, fetchResultAudio, renderResultPlayer, voiceDemoUrl, demoPlayerHtml, computeRunProgress, getRunProgress, progressHtml, initProgressSlots });
 
 /* ---------- Custom dropdowns ---------- */
 function initSelects() {

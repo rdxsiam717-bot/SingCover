@@ -387,3 +387,79 @@ body.scrolling .aurora i,body.scrolling .grad,body.scrolling .marquee-track,body
 .decrypt-grid{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:20px;align-items:start;margin-top:28px}
 @media(max-width:900px){.runs-stats{grid-template-columns:repeat(2,1fr)}.decrypt-grid{grid-template-columns:1fr}}
 @media(max-width:640px){.run-card{grid-template-columns:44px minmax(0,1fr);padding:16px}.run-actions{grid-column:1/-1;justify-content:flex-start}.run-ic{width:44px;height:44px}.seg{border-radius:18px}.runs-tools .dd{min-width:0;flex:1}}
+
+/* Narrate page */
+.line-row{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.line-row:last-child{border-bottom:none}
+.line-num{flex:0 0 26px;height:26px;border-radius:50%;background:var(--gold-dim);color:var(--gold2);display:flex;align-items:center;justify-content:center;font-size:.78rem;font-weight:700}
+.line-text{font-size:.92rem;line-height:1.45;overflow-wrap:anywhere}
+.chip-btn{border:1px solid var(--line);background:var(--surface2);color:var(--muted);border-radius:999px;padding:5px 10px;font-size:.78rem;cursor:pointer;transition:all .15s}
+.chip-btn:hover{border-color:var(--gold);color:var(--gold2)}
+.player-panel audio{border-radius:12px}
+
+/* Real-time progress */
+.prog{margin-top:6px}
+.prog-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.prog-bar i{display:block;height:100%;border-radius:99px;background:var(--grad);transition:width .8s ease}
+.prog-meta{display:flex;gap:8px;align-items:baseline;margin-top:5px;font-size:.82rem;color:var(--muted)}
+.prog-meta b{color:var(--gold2);font-size:.95rem;min-width:42px}
+
+/* ---------- v14 flicker fix: zero repaint storms on touch devices ---------- */
+.topnav,.bottomnav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.topnav{background:rgba(9,7,20,.97)}
+@media(pointer:coarse){
+  .aurora i{animation:none!important;opacity:.3}
+  .aurora i:nth-child(3){display:none}
+  .card{box-shadow:0 8px 22px rgba(0,0,0,.42)}
+  .voice-card::after{display:none}
+  .hero h1 .grad,.page-head h1 .grad{animation:none}
+  .marquee-track{animation-duration:60s}
+}
+.prog-bar i{transition:width .8s linear}
+.run-card,.voice-card,.step-card{transform:translateZ(0)}
+
+/* ---------- v15 Calm Cinema: softer, richer, refreshing ---------- */
+:root{
+  --black:#0a0817; --coal:#100c20; --ivory:#f5efe3; --muted:#bdb2cf; --faint:#8a7fa5;
+  --line:rgba(255,255,255,.08);
+  --grad:linear-gradient(115deg,#a67c2e,#e8b856 32%,#f7e3a1 50%,#f2a98a 70%,#b79ae8 100%);
+  --r:24px; --shadow:0 18px 44px rgba(0,0,0,.42),0 4px 14px rgba(0,0,0,.28);
+}
+body{line-height:1.7;letter-spacing:.002em}
+::selection{background:rgba(232,184,86,.32);color:#fff8e6}
+.card{border-radius:var(--r);border:1px solid var(--line);box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.05)}
+.step-card,.voice-card,.review-card{padding:clamp(20px,3vw,30px)}
+.btn{transition:transform .35s cubic-bezier(.22,.61,.21,1),box-shadow .35s ease,background .35s ease}
+@media(hover:hover){.btn:hover{transform:translateY(-1px)}}
+.page-head h1,.hero h1{letter-spacing:-.015em}
+.lede{line-height:1.75}
+section,.card{scroll-margin-top:calc(var(--nav-h) + 18px)}
+/* Gentle scroll reveals: slow rise, soft scale, staggered */
+.reveal{opacity:0;transform:translateY(20px) scale(.996);transition:opacity .95s cubic-bezier(.22,.61,.21,1),transform .95s cubic-bezier(.22,.61,.21,1);transition-delay:var(--d,0ms)}
+.reveal.in{opacity:1;transform:none}
+.reveal-l{transform:translateX(-18px)}.reveal-r{transform:translateX(18px)}
+.reveal-l.in,.reveal-r.in{transform:none}
+/* Chapter numerals drift gently (JS parallax), soft glow on enter */
+.chapter .num{will-change:transform}
+.chapter{position:relative}
+.chapter::before{content:"";position:absolute;inset:8% -4%;border-radius:32px;background:radial-gradient(520px 220px at 18% 30%,rgba(232,184,86,.07),transparent 65%);opacity:0;transition:opacity 1.4s ease;pointer-events:none}
+.chapter.in::before{opacity:1}
+/* Wave dividers draw in softly */
+.wave-divider path{stroke-dasharray:1200;stroke-dashoffset:1200;transition:stroke-dashoffset 1.8s cubic-bezier(.22,.61,.21,1);animation:none}
+.wave-divider.in path{stroke-dashoffset:0}
+/* Scroll progress ribbon: calm and thin */
+#scroll-progress{height:3px;background:var(--grad);opacity:.85}
+/* Hero: softer vignette for restful focus */
+.hero::after{content:"";position:absolute;inset:auto 0 0;height:180px;background:linear-gradient(180deg,transparent,var(--black));pointer-events:none}
+/* Inputs and focus: soft gold ring */
+input:focus,select:focus,textarea:focus{border-color:rgba(232,184,86,.65);box-shadow:0 0 0 4px rgba(232,184,86,.14)}
+/* Thin calm scrollbar */
+::-webkit-scrollbar{width:9px}::-webkit-scrollbar-thumb{background:rgba(232,184,86,.28);border-radius:99px}::-webkit-scrollbar-track{background:transparent}
+@media(pointer:coarse){
+  .reveal{transform:translateY(12px);transition-duration:.7s}
+  .chapter::before{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .reveal{opacity:1;transform:none;transition:none}
+  .wave-divider path{stroke-dashoffset:0;transition:none}
+}
