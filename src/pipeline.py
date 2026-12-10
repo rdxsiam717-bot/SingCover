@@ -26,14 +26,17 @@ def run(cmd):
 
 
 def slugify(name: str) -> str:
-    return "".join(c if c.isalnum() else "-" for c in name.strip().lower()).strip("-")
+    # Canonical slug: same rule as the site and workflows (runs of
+    # non-alphanumerics become one dash), so every surface agrees.
+    import re
+    return re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--song", required=True, help="input song (mp3/wav/flac/...)")
     ap.add_argument("--voice", required=True, help="saved voice name under voices/")
-    ap.add_argument("--engine", default="auto", choices=["auto", "seedvc", "rvc"])
+    ap.add_argument("--engine", default="auto", choices=["auto", "seedvc", "rvc", "openvoice"])
     ap.add_argument("--ambience", default="none",
                     choices=["none", "rain", "ocean", "forest", "night", "fireplace", "custom"])
     ap.add_argument("--ambience-file", default=None, help="for --ambience custom")
@@ -70,9 +73,9 @@ def main():
     # 4. Convert to the target voice (performance comes from the source).
     #    Encrypted voice files are decrypted into the work dir only.
     prepared_voice = prepare_voice(voice_dir, work)
-    converted = convert_voice(vocal_clean, prepared_voice, profile, work,
-                              engine=args.engine, pitch_shift=args.pitch_shift,
-                              quality=args.quality)
+    converted, engine_used, engine_fallbacks = convert_voice(
+        vocal_clean, prepared_voice, profile, work,
+        engine=args.engine, pitch_shift=args.pitch_shift, quality=args.quality)
 
     # 5. Restore the original moment-by-moment dynamics + timing
     restored = restore_performance(converted, vocal_clean, work)
@@ -88,6 +91,9 @@ def main():
 
     # 8. Quality gate (clipping / loudness / duration / pitch contour)
     report = run_quality_gate(final, vocal_clean)
+    report["engine_requested"] = args.engine
+    report["engine_used"] = engine_used
+    report["engine_fallbacks"] = engine_fallbacks
     (out_dir / f"{stem}__quality.json").write_text(json.dumps(report, indent=2))
     if not report["pass"]:
         print("WARNING: quality gate issues:", report["issues"], flush=True)

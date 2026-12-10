@@ -140,6 +140,81 @@ def build_guide(lines, language, work: Path) -> Path:
     return guide
 
 
+EXAGGERATION = {
+    "neutral": 0.45, "warm": 0.55, "calm": 0.3, "gentle": 0.35, "joyful": 0.75,
+    "excited": 0.9, "serious": 0.4, "confident": 0.55, "storytelling": 0.6,
+    "sad": 0.35, "hopeful": 0.6, "grateful": 0.55, "question": 0.55,
+    "farewell": 0.4, "announcement": 0.6,
+}
+
+
+def _concat_parts(parts, work: Path, name: str) -> Path:
+    entries = []
+    for i, (wav, pause) in enumerate(parts):
+        entries.append(f"file '{wav.name}'")
+        if i < len(parts) - 1:
+            sil = work / f"{name}-sil-{i:03d}.wav"
+            run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                 "anullsrc=r=44100:cl=mono", "-t", str(pause), str(sil)])
+            entries.append(f"file '{sil.name}'")
+    lst = work / f"{name}-concat.txt"
+    lst.write_text("\n".join(entries))
+    out = work / f"{name}.wav"
+    run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0",
+         "-i", str(lst), "-ar", "44100", "-ac", "1", str(out)])
+    return out
+
+
+def narrate_chatterbox(lines, language, reference: Path, work: Path) -> Path:
+    """Chatterbox expressive clone TTS: emotion drives exaggeration."""
+    import torch, torchaudio
+    try:
+        from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+        model = ChatterboxMultilingualTTS.from_pretrained(
+            device="cuda" if torch.cuda.is_available() else "cpu")
+        multilingual = True
+    except Exception:
+        from chatterbox.tts import ChatterboxTTS
+        model = ChatterboxTTS.from_pretrained(
+            device="cuda" if torch.cuda.is_available() else "cpu")
+        multilingual = False
+    parts = []
+    for i, line in enumerate(lines):
+        lang = language if language != "auto" else detect_language(line["text"])
+        wav = work / f"cb-{i:03d}.wav"
+        kwargs = dict(audio_prompt_path=str(reference),
+                      exaggeration=EXAGGERATION[line["emotion"]], cfg_weight=0.5)
+        if multilingual:
+            audio = model.generate(line["text"], language_id=lang, **kwargs)
+        else:
+            if lang != "en":
+                raise RuntimeError("Chatterbox English model cannot speak " + lang)
+            audio = model.generate(line["text"], **kwargs)
+        torchaudio.save(str(wav), audio, model.sr)
+        run(["ffmpeg", "-y", "-v", "error", "-i", str(wav), "-ar", "44100", "-ac", "1", str(wav) + ".44.wav"])
+        parts.append((Path(str(wav) + ".44.wav"), EMOTIONS[line["emotion"]][3]))
+        print(f"chatterbox line {i+1}/{len(lines)} [{line['emotion']}]", flush=True)
+    return _concat_parts(parts, work, "chatterbox")
+
+
+def narrate_xtts(lines, language, reference: Path, work: Path) -> Path:
+    """XTTS v2 clone TTS (English and Hindi; Bangla falls back)."""
+    from TTS.api import TTS
+    tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2")
+    parts = []
+    for i, line in enumerate(lines):
+        lang = language if language != "auto" else detect_language(line["text"])
+        if lang == "bn":
+            raise RuntimeError("XTTS v2 does not support Bangla")
+        wav = work / f"xt-{i:03d}.wav"
+        tts.tts_to_file(text=line["text"], speaker_wav=str(reference),
+                        language=lang, file_path=str(wav))
+        run(["ffmpeg", "-y", "-v", "error", "-i", str(wav), "-ar", "44100", "-ac", "1", str(wav) + ".44.wav"])
+        parts.append((Path(str(wav) + ".44.wav"), EMOTIONS[line["emotion"]][3]))
+        print(f"xtts line {i+1}/{len(lines)} [{line['emotion']}]", flush=True)
+    return _concat_parts(parts, work, "xtts")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--script-file", required=True, help="UTF-8 text file with the narration script")
@@ -147,7 +222,9 @@ def main():
     ap.add_argument("--language", default="auto", choices=["auto", "en", "bn", "hi"])
     ap.add_argument("--emotion-mode", default="auto", choices=["script", "auto"],
                     help="script: follow [emotion] tags; auto: infer emotion per line dynamically")
-    ap.add_argument("--engine", default="auto", choices=["auto", "seedvc", "rvc"])
+    ap.add_argument("--engine", default="auto",
+                    choices=["auto", "studio", "chatterbox", "xtts", "seedvc", "rvc", "openvoice"],
+                    help="auto: Chatterbox -> XTTS -> studio chain; studio: Edge guide + conversion chain")
     ap.add_argument("--quality", default="premium", choices=["preview", "premium"])
     ap.add_argument("--encrypt-output", action="store_true")
     ap.add_argument("--out", default=str(ROOT / "outputs"))
@@ -169,14 +246,55 @@ def main():
     work.mkdir(parents=True)
     out_dir = Path(args.out); out_dir.mkdir(parents=True, exist_ok=True)
 
-    guide = build_guide(lines, args.language, work)
     prepared_voice = prepare_voice(voice_dir, work)
-    converted = convert_voice(guide, prepared_voice, profile, work,
-                              engine=args.engine, quality=args.quality)
+    reference = prepared_voice / "reference.wav"
+    if not reference.exists():
+        sys.exit("Voice has no reference.wav; re-run Add Voice.")
+
+    if args.engine in ("seedvc", "rvc", "openvoice"):
+        chain = ["studio"]
+        conv_engine = args.engine
+    elif args.engine == "studio":
+        chain = ["studio"]; conv_engine = "auto"
+    elif args.engine == "auto":
+        chain = ["chatterbox", "xtts", "studio"]; conv_engine = "auto"
+    else:
+        chain = [args.engine, "studio"]; conv_engine = "auto"
+
+    guide = None
+    engine_used = None
+    engine_fallbacks = []
+    converted = None
+    for eng in chain:
+        try:
+            if eng == "chatterbox":
+                converted = narrate_chatterbox(lines, args.language, reference, work)
+            elif eng == "xtts":
+                converted = narrate_xtts(lines, args.language, reference, work)
+            else:
+                guide = build_guide(lines, args.language, work)
+                converted, conv_used, conv_fb = convert_voice(
+                    guide, prepared_voice, profile, work,
+                    engine=conv_engine, quality=args.quality)
+                engine_fallbacks += conv_fb
+                eng = f"studio:{conv_used}"
+            engine_used = eng
+            break
+        except Exception as e:  # noqa: BLE001 - narration must survive engine failure
+            engine_fallbacks.append(f"{eng}: {type(e).__name__}: {e}")
+            print(f"Narration engine {eng} failed, trying next. {e}", flush=True)
+    if converted is None:
+        sys.exit("All narration engines failed: " + " | ".join(engine_fallbacks))
+
+    if guide is None:
+        guide = converted  # direct-clone engines: dynamics already performed
     restored = restore_performance(converted, guide, work)
     final = master(restored, work)
 
     report = run_quality_gate(final, guide)
+    report["engine_requested"] = args.engine
+    report["engine_used"] = engine_used
+    report["engine_fallbacks"] = engine_fallbacks
     report["lines"] = lines
     report["language"] = args.language
     report["emotion_mode"] = args.emotion_mode

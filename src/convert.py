@@ -1,7 +1,16 @@
-"""Voice conversion.
+"""Voice conversion with a multi-engine fallback chain.
 
-Seed-VC singing model (44.1 kHz, F0-conditioned, BigVGAN vocoder) for
-zero-shot voices; RVC (Applio) when a trained model exists for the voice.
+Engines:
+- seedvc: Seed-VC singing model (44.1 kHz, F0-conditioned) — best for
+  singing and zero-shot clones from a short reference.
+- rvc: trained RVC model (Applio) — most consistent timbre once a voice
+  has enough dataset to train.
+- openvoice: OpenVoice V2 tone-colour conversion — strong cross-lingual
+  speech realism, preserves the source performance.
+
+engine="auto" tries the best available engine first. Any engine failure
+falls through to the next engine in the chain, so one tool breaking never
+loses the take. The engine that actually produced the audio is reported.
 Conversion is chunked at silence boundaries and crossfaded, so phrasing,
 breaths and timing stay exactly where the original singer put them.
 """
@@ -14,38 +23,67 @@ def _run(cmd, cwd=None):
     subprocess.run([str(c) for c in cmd], check=True, cwd=cwd)
 
 
+def _spans(intervals, max_len: int):
+    """Group voiced intervals into (start, end) spans of at most max_len
+    samples. Spans keep their original positions, so pauses between lines
+    survive conversion; a single interval longer than max_len is hard-split
+    (the only case where a boundary can land mid-phrase)."""
+    pieces = []
+    for s, e in intervals:
+        s, e = int(s), int(e)
+        while e - s > max_len:
+            pieces.append((s, s + max_len)); s += max_len
+        pieces.append((s, e))
+    spans = []
+    for s, e in pieces:
+        # Span length counts internal pauses (the chunk file holds the full
+        # original slice), so grouping is capped on end - span_start.
+        if spans and e - spans[-1][0] <= max_len:
+            spans[-1] = (spans[-1][0], e)
+        else:
+            spans.append((s, e))
+    return spans
+
+
 def _chunks(vocal: Path, work: Path, max_sec: int = 25):
-    """Split on silences so no chunk boundary ever cuts a word."""
-    import librosa, soundfile as sf, numpy as np
+    """Split on silences so no chunk boundary ever cuts a word.
+
+    Returns (paths, spans, total_samples): each chunk file holds the exact
+    original slice y[start:end] (internal pauses included), so converted
+    chunks can be placed back at their original moments.
+    """
+    import librosa, soundfile as sf
     y, sr = librosa.load(str(vocal), sr=44100, mono=True)
     intervals = librosa.effects.split(y, top_db=35)
-    chunks, cur, cur_len = [], [], 0
-    for s, e in intervals:
-        seg = y[s:e]
-        if cur_len + len(seg) > max_sec * sr and cur:
-            chunks.append(np.concatenate(cur)); cur, cur_len = [], 0
-        cur.append(seg); cur_len += len(seg)
-    if cur:
-        chunks.append(np.concatenate(cur))
+    spans = _spans(intervals, max_sec * sr)
     paths = []
-    for i, c in enumerate(chunks):
-        p = work / f"chunk_{i:03d}.wav"; sf.write(str(p), c, sr); paths.append(p)
-    return paths
+    for i, (s, e) in enumerate(spans):
+        p = work / f"chunk_{i:03d}.wav"; sf.write(str(p), y[s:e], sr); paths.append(p)
+    return paths, spans, len(y)
 
 
-def _join(parts, work: Path) -> Path:
-    """Crossfade-join converted chunks (30 ms) to avoid clicks."""
+def _place(parts, spans, total_samples: int, work: Path) -> Path:
+    """Place converted chunks back at their original sample offsets.
+
+    The output is exactly as long as the source vocal: every converted
+    phrase lands at the moment the original singer sang it, and the pauses
+    between lines stay silent instead of being squeezed out. Each chunk is
+    trimmed or zero-padded to its span length (converter output can differ
+    by a few vocoder frames) and edge-faded to avoid clicks.
+    """
     import soundfile as sf, numpy as np
-    sr = 44100; xf = int(0.03 * sr); out = None
-    for p in parts:
+    sr = 44100; fade = int(0.01 * sr)
+    out = np.zeros(total_samples)
+    for p, (s, e) in zip(parts, spans):
         y, _ = sf.read(str(p))
         if y.ndim > 1:
             y = y.mean(axis=1)
-        if out is None:
-            out = y; continue
-        fade = np.linspace(0, 1, xf)
-        out[-xf:] = out[-xf:] * (1 - fade) + y[:xf] * fade
-        out = np.concatenate([out, y[xf:]])
+        seg = np.zeros(e - s)
+        n = min(len(y), e - s); seg[:n] = y[:n]
+        if len(seg) > 2 * fade:
+            seg[:fade] *= np.linspace(0, 1, fade)
+            seg[-fade:] *= np.linspace(1, 0, fade)
+        out[s:e] = seg
     joined = work / "converted.wav"; sf.write(str(joined), out, sr)
     return joined
 
@@ -56,8 +94,9 @@ def _seedvc(vocal: Path, reference: Path, work: Path, pitch_shift: int, quality:
         _run(["git", "clone", "--depth", "1", "https://github.com/Plachtaa/seed-vc.git", str(repo)])
         _run([sys.executable, "-m", "pip", "install", "-q", "-r", str(repo / "requirements.txt")])
     steps = "40" if quality == "premium" else "20"
+    chunks, spans, total_samples = _chunks(vocal, work)
     outs = []
-    for chunk in _chunks(vocal, work):
+    for chunk in chunks:
         out_dir = work / f"sv_{chunk.stem}"; out_dir.mkdir(exist_ok=True)
         _run([sys.executable, str(repo / "inference.py"),
               "--source", str(chunk), "--target", str(reference),
@@ -69,7 +108,7 @@ def _seedvc(vocal: Path, reference: Path, work: Path, pitch_shift: int, quality:
         if not got:
             raise RuntimeError(f"Seed-VC produced nothing for {chunk}")
         outs.append(got[0])
-    return _join(outs, work)
+    return _place(outs, spans, total_samples, work)
 
 
 def _rvc(vocal: Path, voice_dir: Path, work: Path, pitch_shift: int) -> Path:
@@ -94,16 +133,70 @@ def _rvc(vocal: Path, voice_dir: Path, work: Path, pitch_shift: int) -> Path:
     return out
 
 
-def convert_voice(vocal: Path, voice_dir: Path, profile: dict, work: Path,
-                  engine: str = "auto", pitch_shift: int = 0, quality: str = "premium") -> Path:
-    has_rvc = (voice_dir / "rvc" / "model.pth").exists()
-    if engine == "auto":
-        engine = "rvc" if has_rvc else "seedvc"
+def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Path:
+    """OpenVoice V2 tone-colour conversion (chunked like Seed-VC)."""
+    import torch
+    from openvoice import se_extractor
+    from openvoice.api import ToneColorConverter
+    ckpt_dir = Path(os.environ.get("OPENVOICE_DIR", "checkpoints_v2"))
+    converter = ToneColorConverter(str(ckpt_dir / "converter" / "config.json"),
+                                   device="cuda" if torch.cuda.is_available() else "cpu")
+    converter.load_ckpt(str(ckpt_dir / "converter" / "checkpoint.pth"))
+    target_se, _ = se_extractor.get_se(str(reference), converter, vad=True)
+    chunks, spans, total = _chunks(vocal, work)
+    parts = []
+    for i, chunk in enumerate(chunks):
+        src_se, _ = se_extractor.get_se(str(chunk), converter, vad=True)
+        out = work / f"ov_{i:03d}.wav"
+        converter.convert(audio_src_path=str(chunk), src_se=src_se, tgt_se=target_se,
+                          output_path=str(out), message="@SingCover")
+        if pitch_shift:
+            shifted = work / f"ov_{i:03d}_p.wav"
+            _run(["ffmpeg", "-y", "-v", "error", "-i", str(out),
+                  "-af", f"rubberband=pitch={2 ** (pitch_shift / 12):.5f}", str(shifted)])
+            out = shifted
+        parts.append(out)
+    return _place(parts, spans, total, work)
+
+
+ENGINE_CHAIN = ["rvc", "seedvc", "openvoice"]
+
+
+def _try_engine(engine, vocal, voice_dir, work, pitch_shift, quality):
     if engine == "rvc":
-        if not has_rvc:
+        if not (voice_dir / "rvc" / "model.pth").exists():
             raise RuntimeError("No trained RVC model for this voice yet")
         return _rvc(vocal, voice_dir, work, pitch_shift)
     reference = voice_dir / "reference.wav"
     if not reference.exists():
         raise RuntimeError("Voice has no reference.wav; re-run Add Voice")
-    return _seedvc(vocal, reference, work, pitch_shift, quality)
+    if engine == "seedvc":
+        return _seedvc(vocal, reference, work, pitch_shift, quality)
+    if engine == "openvoice":
+        return _openvoice(vocal, reference, work, pitch_shift)
+    raise RuntimeError(f"Unknown engine {engine}")
+
+
+def convert_voice(vocal: Path, voice_dir: Path, profile: dict, work: Path,
+                  engine: str = "auto", pitch_shift: int = 0, quality: str = "premium"):
+    """Convert with the chosen engine; fall back through the chain on failure.
+
+    Returns (output_path, engine_used, fallbacks) where fallbacks lists
+    "engine: error" for each engine that failed before the successful one.
+    """
+    has_rvc = (voice_dir / "rvc" / "model.pth").exists()
+    if engine == "auto":
+        chain = [e for e in ENGINE_CHAIN if e != "rvc" or has_rvc]
+    else:
+        chain = [engine] + [e for e in ENGINE_CHAIN if e != engine and (e != "rvc" or has_rvc)]
+    fallbacks = []
+    for eng in chain:
+        try:
+            out = _try_engine(eng, vocal, voice_dir, work, pitch_shift, quality)
+            if fallbacks:
+                print(f"Engine fallback: {eng} succeeded after {fallbacks}", flush=True)
+            return out, eng, fallbacks
+        except Exception as e:  # noqa: BLE001 - chain must survive any engine failure
+            fallbacks.append(f"{eng}: {type(e).__name__}: {e}")
+            print(f"Engine {eng} failed, trying next. {e}", flush=True)
+    raise RuntimeError("All conversion engines failed: " + " | ".join(fallbacks))
