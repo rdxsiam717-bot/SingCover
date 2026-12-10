@@ -22,7 +22,7 @@ on:
       engine:
         description: "Conversion engine"
         type: choice
-        options: [auto, seedvc, rvc]
+        options: [auto, studio, chatterbox, xtts, seedvc, rvc, openvoice]
         default: auto
       quality:
         description: "Quality"
@@ -72,6 +72,19 @@ jobs:
           else
             echo "No RVC model for this voice; Seed-VC engine will be used."
           fi
+      - name: Install narration engines (Chatterbox, XTTS, OpenVoice fallback)
+        run: |
+          pip install chatterbox-tts || echo "Chatterbox install failed; chain will skip it"
+          pip install TTS || echo "XTTS install failed; chain will skip it"
+          pip install "git+https://github.com/myshell-ai/OpenVoice.git" || echo "OpenVoice install failed; chain will skip it"
+          python - <<'PY'
+          try:
+              from huggingface_hub import snapshot_download
+              snapshot_download("myshell-ai/OpenVoiceV2", local_dir="checkpoints_v2")
+          except Exception as e:
+              print("OpenVoice checkpoint download failed:", e)
+          PY
+          echo "OPENVOICE_DIR=$GITHUB_WORKSPACE/checkpoints_v2" >> "$GITHUB_ENV"
       - name: Write script file
         env:
           SCRIPT: ${{ inputs.script }}

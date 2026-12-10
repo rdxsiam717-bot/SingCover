@@ -20,7 +20,7 @@ on:
       engine:
         description: "Conversion engine"
         type: choice
-        options: [auto, seedvc, rvc]
+        options: [auto, seedvc, rvc, openvoice]
         default: auto
       ambience:
         description: "Natural ambience under the voice"
@@ -86,6 +86,15 @@ jobs:
           else
             echo "No RVC model for this voice; Seed-VC engine will be used."
           fi
+      - name: Install OpenVoice (fallback engine)
+        if: inputs.engine == 'auto' || inputs.engine == 'openvoice'
+        run: |
+          pip install "git+https://github.com/myshell-ai/OpenVoice.git" || echo "OpenVoice install failed; chain will skip it"
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("myshell-ai/OpenVoiceV2", local_dir="checkpoints_v2")
+          PY
+          echo "OPENVOICE_DIR=$GITHUB_WORKSPACE/checkpoints_v2" >> "$GITHUB_ENV"
       - name: Get song
         run: |
           mkdir -p inputs/songs
