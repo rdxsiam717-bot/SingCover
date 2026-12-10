@@ -7,3 +7,4 @@ torch>=2.2
 torchaudio>=2.2
 # RVC inference (only needed when a voice has a trained RVC model)
 # applio  # install per docs/VOICES.md; kept optional so Seed-VC runs stay light
+edge-tts>=7.0
