@@ -27,7 +27,11 @@ re-invented. The target voice contributes timbre only.
 studio (Studio, Convert, Voices, Runs, Settings), fully responsive from
 phone to desktop, with live run tracking. Connect a fine-grained GitHub
 token in its Settings page (stored only in your browser) to run everything
-from the site. The site is a control layer only; everything also works
+from the site. Settings is a credential centre: add, replace or remove the
+token and the `VOICE_PASSPHRASE` secret at any time — previous values are
+never revealed (the token is shown masked, and GitHub never returns secret
+values; the studio sends only sealed-box ciphertext when setting a secret).
+The site is a control layer only; everything also works
 directly in GitHub Actions.
 
 ## Open or encrypted — chosen per upload
