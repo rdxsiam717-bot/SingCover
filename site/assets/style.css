@@ -498,3 +498,25 @@ input:focus,select:focus,textarea:focus{border-color:rgba(232,184,86,.65);box-sh
 .logo{gap:0}
 .logo-mark{margin-right:12px}
 .logo em{margin-left:0}
+
+/* ---------- v19: voiceover studio + settings facts ---------- */
+.enhance-btn{background:var(--grad);color:#141005;border:none;font-weight:700;box-shadow:0 8px 22px rgba(217,164,65,.35)}
+.enhance-btn:hover{filter:brightness(1.06)}
+.script-tools{margin:0 0 10px}
+.script-editor textarea{min-height:260px}
+.line-num{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--grad-soft);border:1px solid var(--line);font-size:.78rem;font-weight:700;flex:none}
+.line-row{display:flex;gap:10px;align-items:flex-start}
+.line-text{line-height:1.55}
+.mode-facts{list-style:none;margin-top:10px;display:grid;gap:8px}
+.mode-facts li{font-size:.9rem;color:var(--muted);line-height:1.6;padding-left:16px;position:relative}
+.mode-facts li::before{content:"✦";position:absolute;left:0;color:var(--gold);font-size:.7rem;top:3px}
+.mode-facts b{color:var(--ivory)}
+/* Functional cards never stay invisible */
+.step-card,.review-card{animation:card-in .5s ease both}
+@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.step-card,.review-card{animation:none}}
+
+/* ---------- v20: narrate presets + working storage toggle ---------- */
+.preset-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 14px}
+.preset-label{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.preset-row .chip-btn{cursor:pointer}
