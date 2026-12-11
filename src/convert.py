@@ -180,7 +180,7 @@ def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Pa
         out = work / f"ov_{i:03d}.wav"
         kwargs = {}
         if "tau" in sig.parameters:
-            kwargs["tau"] = float(os.environ.get("OPENVOICE_TAU", "0.45"))  # stronger target timbre
+            kwargs["tau"] = float(os.environ.get("OPENVOICE_TAU", "0.55"))  # stronger target timbre
         if "message" in sig.parameters:
             kwargs["message"] = "@SingCover"
         converter.convert(str(chunk), src_se, target_se, str(out), **kwargs)
