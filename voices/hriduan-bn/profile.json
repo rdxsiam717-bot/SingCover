@@ -10,7 +10,7 @@
   "dataset_seconds": 289.5,
   "sessions": 2,
   "encrypted": false,
-  "rvc_trained": false,
+  "rvc_trained": true,
   "default": false,
   "demo": true,
   "demo_seconds": 11.0,
