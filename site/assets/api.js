@@ -220,7 +220,7 @@ async function refreshModeAvailability() {
     if (lock) lock.textContent = available ? "" : "🔒 " + reason;
     if (!available && o.classList.contains("sel")) selectMode(o.closest(".mode-toggle"), "open");
   });
-  notes.forEach(n => n.textContent = available ? "Encrypted mode is unlocked." : reason);
+  notes.forEach(n => n.textContent = available ? "Encrypted mode is unlocked — sealed results open only with your passphrase. Open stays the default for ready-to-play files." : reason);
   return available;
 }
 
@@ -259,10 +259,26 @@ function initDrop(zoneId, inputId, labelId) {
   zone.addEventListener("drop", e => { if (e.dataTransfer.files[0]) { input.files = e.dataTransfer.files; show(input.files[0]); } });
 }
 
-document.addEventListener("DOMContentLoaded", () => { paintConn(); });
+/* One sound at a time: starting any player (demo or result) immediately
+   pauses every other audio element on the page. */
+function initSinglePlayback() {
+  document.addEventListener("play", (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== "AUDIO") return;
+    document.querySelectorAll("audio").forEach((a) => {
+      if (a !== el && !a.paused) a.pause();
+    });
+  }, true);
+}
+window.initSinglePlayback = initSinglePlayback;
+
+document.addEventListener("DOMContentLoaded", () => {
+  initSinglePlayback(); paintConn(); });
 
 /* ---------- Cinematic helpers ---------- */
 function initReveals() {
+  if (window.__revealsInit) return;
+  window.__revealsInit = true;
   document.querySelectorAll(".reveal").forEach((el, i) => {
     const sibs = el.parentElement ? [...el.parentElement.querySelectorAll(":scope > .reveal")] : [el];
     el.style.setProperty("--d", Math.min(240, Math.max(0, sibs.indexOf(el)) * 80) + "ms");
@@ -271,11 +287,33 @@ function initReveals() {
   if (!("IntersectionObserver" in window)) { els.forEach(el => el.classList.add("in")); return; }
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0, rootMargin: "0px 0px -6% 0px" });
   els.forEach(el => io.observe(el));
-  // Safety net: anything already in view must never stay invisible
+  // Safety net: anything already in view must never stay invisible.
+  // (The Narrate page once shipped without an initReveals call and rendered
+  // blank; reveals now auto-init below and re-check on scroll + timers.)
   const revealVisible = () => els.forEach(el => { if (!el.classList.contains("in") && el.getBoundingClientRect().top < innerHeight * 0.98) el.classList.add("in"); });
   requestAnimationFrame(revealVisible);
-  setTimeout(revealVisible, 700);
+  setTimeout(revealVisible, 350);
+  setTimeout(revealVisible, 1200);
+  let ticking = false;
+  addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { revealVisible(); ticking = false; }); } }, { passive: true });
+  // Last resort: after 3s nothing may remain invisible, observer or not.
+  setTimeout(() => els.forEach(el => el.classList.add("in")), 3000);
 }
+/* One sound at a time: starting any player (demo or result) immediately
+   pauses every other audio element on the page. */
+function initSinglePlayback() {
+  document.addEventListener("play", (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== "AUDIO") return;
+    document.querySelectorAll("audio").forEach((a) => {
+      if (a !== el && !a.paused) a.pause();
+    });
+  }, true);
+}
+window.initSinglePlayback = initSinglePlayback;
+
+document.addEventListener("DOMContentLoaded", () => {
+  initSinglePlayback(); try { initReveals(); } catch (e) {} });
 function initHeroWave(canvasId) {
   const c = document.getElementById(canvasId); if (!c) return;
   const ctx = c.getContext("2d"); if (!ctx) return; let t = 0;
@@ -675,7 +713,21 @@ function initFx() {
     card.addEventListener("pointerleave", () => { card.style.transform = ""; });
   });
 }
-document.addEventListener("DOMContentLoaded", () => { try { initFx(); } catch (e) {} });
+/* One sound at a time: starting any player (demo or result) immediately
+   pauses every other audio element on the page. */
+function initSinglePlayback() {
+  document.addEventListener("play", (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== "AUDIO") return;
+    document.querySelectorAll("audio").forEach((a) => {
+      if (a !== el && !a.paused) a.pause();
+    });
+  }, true);
+}
+window.initSinglePlayback = initSinglePlayback;
+
+document.addEventListener("DOMContentLoaded", () => {
+  initSinglePlayback(); try { initFx(); } catch (e) {} });
 
 /* Expose shared helpers across classic scripts */
 
@@ -904,5 +956,19 @@ function initSelects() {
     paint();
   });
 }
-document.addEventListener("DOMContentLoaded", () => { try { initSelects(); } catch (e) {} });
+/* One sound at a time: starting any player (demo or result) immediately
+   pauses every other audio element on the page. */
+function initSinglePlayback() {
+  document.addEventListener("play", (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== "AUDIO") return;
+    document.querySelectorAll("audio").forEach((a) => {
+      if (a !== el && !a.paused) a.pause();
+    });
+  }, true);
+}
+window.initSinglePlayback = initSinglePlayback;
+
+document.addEventListener("DOMContentLoaded", () => {
+  initSinglePlayback(); try { initSelects(); } catch (e) {} });
 window.initSelects = initSelects;
