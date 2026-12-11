@@ -68,7 +68,7 @@ jobs:
               pip install -q soundfile librosa
               pip install -q --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
               pip install -q "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
-              python src/check_similarity.py --voice "$slug_v" --candidate "voices/$slug_v/demo.mp3" || true
+              python -c "from huggingface_hub import snapshot_download; snapshot_download('myshell-ai/OpenVoiceV2', local_dir='checkpoints_v2')" && python src/check_similarity.py --voice "$slug_v" --candidate "voices/$slug_v/demo.mp3" || true
               python src/check_similarity.py --voice hriduan-bn --candidate "voices/$slug_v/demo.mp3" || true
               ;;
             set-default)
