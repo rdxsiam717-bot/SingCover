@@ -61,7 +61,7 @@ jobs:
           if [ ! -x Applio/.venv/bin/python ] || ! Applio/.venv/bin/python -c "import torch" 2>/dev/null; then
             git clone --depth 1 https://github.com/IAHispano/Applio.git Applio-src
             cp -r Applio-src/. Applio/
-            rm -rf Applio/.venv && cd Applio && curl -LsSf https://astral.sh/uv/install.sh | sh && export PATH="$HOME/.local/bin:$PATH" && uv venv --python 3.10 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+            rm -rf Applio/.venv && cd Applio && curl -LsSf https://astral.sh/uv/install.sh | sh && export PATH="$HOME/.local/bin:$PATH" && uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt
           fi
           ls Applio/.venv/bin/python
       - name: Train (CPU; checkpoints resume on re-run)
