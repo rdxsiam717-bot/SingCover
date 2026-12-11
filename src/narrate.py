@@ -44,6 +44,16 @@ EMOTIONS = {
     "question":     ("+0%",  "+5Hz",  "+0%",  0.70),
     "farewell":     ("-10%", "-1Hz",  "-3%",  0.85),
     "announcement": ("+0%",  "-1Hz",  "+8%",  0.60),
+    "curious":      ("+2%",  "+4Hz",  "+0%",  0.65),
+    "surprised":    ("+10%", "+8Hz",  "+6%",  0.45),
+    "determined":   ("+0%",  "-2Hz",  "+8%",  0.55),
+    "reflective":   ("-10%", "+0Hz",  "-4%",  0.85),
+    "urgent":       ("+16%", "+4Hz",  "+10%", 0.35),
+    "proud":        ("-2%",  "+2Hz",  "+6%",  0.60),
+    "tender":       ("-14%", "+2Hz",  "-8%",  0.80),
+    "playful":      ("+10%", "+7Hz",  "+4%",  0.40),
+    "dramatic":     ("-8%",  "+3Hz",  "+10%", 0.90),
+    "reassuring":   ("-8%",  "+1Hz",  "+0%",  0.70),
 }
 
 AUTO_CUES = [
@@ -58,6 +68,16 @@ AUTO_CUES = [
     ("farewell",     ["goodbye", "farewell", "see you", "বিদায়", "আবার দেখা", "अलविदा", "फिर मिलेंगे"]),
     ("announcement", ["announcing", "introducing", "welcome to", "ঘোষণা", "স্বাগতম", "घोषणा", "स्वागत"]),
     ("warm",         ["welcome", "dear", "love", "friend", "প্রিয়", "ভালোবাসা", "प्यार", "दोस्त"]),
+    ("curious",      ["wonder", "what if", "how does", "why does", "কীভাবে", "কেন", "कैसे", "क्यों"]),
+    ("surprised",    ["suddenly", "unexpected", "can't believe", "হঠাৎ", "অবাক", "अचानक", "हैरान"]),
+    ("proud",        ["proud", "achievement", "we did it", "গর্ব", "অর্জন", "गर्व", "उपलब्धि"]),
+    ("determined",   ["will not give up", "never give up", "keep going", "no matter what", "হার মানব না", "हार नहीं मान", "रुकेंगे नहीं"]),
+    ("reflective",   ["remember when", "looking back", "years ago", "মনে পড়ে", "ফিরে দেখি", "याद है", "पीछे मुड़कर"]),
+    ("urgent",       ["right now", "immediately", "hurry", "before it is too late", "এখনই", "তাড়াতাড়ি", "अभी", "जल्दी"]),
+    ("tender",       ["gently", "softly", "hold my hand", "আলতো", "কোমল", "धीरे से", "नरमी"]),
+    ("playful",      ["fun", "laugh", "silly", "মজা", "হাসি", "मस्ती", "हंसी"]),
+    ("dramatic",     ["at that moment", "everything changed", "the silence", "সেই মুহূর্তে", "সব বদলে", "उस पल", "सब बदल"]),
+    ("reassuring",   ["it will be okay", "don't worry", "you are not alone", "চিন্তা করো না", "সব ঠিক", "चिंता मत", "सब ठीक"]),
 ]
 
 
@@ -144,7 +164,9 @@ EXAGGERATION = {
     "neutral": 0.45, "warm": 0.55, "calm": 0.3, "gentle": 0.35, "joyful": 0.75,
     "excited": 0.9, "serious": 0.4, "confident": 0.55, "storytelling": 0.6,
     "sad": 0.35, "hopeful": 0.6, "grateful": 0.55, "question": 0.55,
-    "farewell": 0.4, "announcement": 0.6,
+    "farewell": 0.4, "announcement": 0.6, "curious": 0.55, "surprised": 0.8,
+    "determined": 0.65, "reflective": 0.35, "urgent": 0.85, "proud": 0.65,
+    "tender": 0.3, "playful": 0.75, "dramatic": 0.8, "reassuring": 0.4,
 }
 
 
