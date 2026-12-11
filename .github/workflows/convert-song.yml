@@ -109,16 +109,20 @@ jobs:
         run: pip install -q -r requirements.txt
       - name: Install Applio (only when this voice has a trained RVC model)
         run: |
-          SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-')
+          SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/-*$//')
           if [ -f "voices/$SLUG/rvc/model.pth" ] || [ -f "voices/$SLUG/rvc/model.pth.enc" ]; then
             git clone --depth 1 https://github.com/IAHispano/Applio.git Applio
-            cd Applio && bash run-install.sh
+            curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          cd Applio && uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+          .venv/bin/python core.py prerequisites --models --pretraineds-hifigan || .venv/bin/python core.py prerequisites
+          mkdir -p rvc/models/predictors && ([ -f rvc/models/predictors/rmvpe.pt ] || curl -L -o rvc/models/predictors/rmvpe.pt https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.pt)
             echo "APPLIO_DIR=$GITHUB_WORKSPACE/Applio" >> "$GITHUB_ENV"
           else
             echo "No RVC model for this voice; Seed-VC engine will be used."
           fi
       - name: Install OpenVoice (fallback engine)
-        if: inputs.engine == 'auto' || inputs.engine == 'openvoice'
+        # OpenVoice is installed for every engine as the fast fallback
         run: |
           pip install --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
           pip install "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
@@ -141,6 +145,10 @@ jobs:
       - name: Run pipeline
         env:
           VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+          RVC_INDEX_RATE: ${{ inputs.rvc_index_rate }}
+          RVC_PROTECT: ${{ inputs.rvc_protect }}
+          OPENVOICE_TAU: ${{ inputs.openvoice_tau }}
+          MASTER_PRESET: ${{ inputs.master_preset }}
         run: |
           ENCRYPT_FLAG=""
           if [ "${{ inputs.output_mode }}" = "encrypted" ]; then ENCRYPT_FLAG="--encrypt-output"; fi
