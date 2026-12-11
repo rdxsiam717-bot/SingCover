@@ -180,7 +180,7 @@ function paintSummary() {
   $("pitch-val").textContent = p > 0 ? "+" + p : String(p);
   $("sum-pitch").textContent = p === 0 ? "Original" : (p > 0 ? "+" + p + " semitones" : p + " semitones");
 }
-["song-url", "song-file", "voice-select", "ambience", "engine", "quality", "pitch"].forEach(id => {
+["song-url", "song-file", "voice-select", "ambience", "engine", "quality", "pitch", "rvc-index-rate", "rvc-protect", "openvoice-tau"].forEach(id => {
   $(id).addEventListener("input", paintSummary); $(id).addEventListener("change", paintSummary);
 });
 $("output-mode").addEventListener("click", () => setTimeout(paintSummary, 0));
