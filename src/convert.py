@@ -263,7 +263,7 @@ def _gpu_available() -> bool:
 # On CPU runners Seed-VC diffusion is far too slow for long takes
 # (measured ~334 s/step on GitHub's free CPU), so the fast engines lead
 # and Seed-VC becomes the last resort. On GPU, Seed-VC leads for singing.
-ENGINE_CHAIN = ["rvc", "seedvc", "openvoice"] if _gpu_available() else ["rvc", "openvoice", "seedvc"]
+ENGINE_CHAIN = ["rvc", "knnvc", "seedvc", "openvoice"] if _gpu_available() else ["rvc", "knnvc", "openvoice", "seedvc"]
 
 
 def engine_available(engine: str):
