@@ -29,6 +29,22 @@ on:
         type: choice
         options: [premium, preview]
         default: premium
+      intensity:
+        description: "Emotion intensity (0.5 subtle - 1.5 expressive)"
+        required: false
+        default: "1.0"
+        type: string
+      speed:
+        description: "Delivery speed (0.8 slower - 1.2 faster)"
+        required: false
+        default: "1.0"
+        type: string
+      master_preset:
+        description: "Mastering preset"
+        required: false
+        default: "natural"
+        type: choice
+        options: [natural, broadcast, warm, bright]
       output_mode:
         description: "Result storage"
         type: choice
@@ -49,6 +65,9 @@ jobs:
       - name: Validate encrypted mode
         if: inputs.output_mode == 'encrypted'
         env:
+          NARRATE_INTENSITY: ${{ inputs.intensity }}
+          NARRATE_SPEED: ${{ inputs.speed }}
+          MASTER_PRESET: ${{ inputs.master_preset }}
           VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
         run: |
           if [ -z "$VOICE_PASSPHRASE" ]; then

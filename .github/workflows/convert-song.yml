@@ -41,6 +41,27 @@ on:
         default: auto
         type: choice
         options: [auto, "on", "off"]
+      master_preset:
+        description: "Mastering preset"
+        required: false
+        default: "natural"
+        type: choice
+        options: [natural, broadcast, warm, bright]
+      rvc_index_rate:
+        description: "RVC index rate (0-1, higher = stronger identity)"
+        required: false
+        default: "0.75"
+        type: string
+      rvc_protect:
+        description: "RVC protect (0-0.5, protects consonants/breaths)"
+        required: false
+        default: "0.33"
+        type: string
+      openvoice_tau:
+        description: "OpenVoice tau (0-1, higher = stronger timbre)"
+        required: false
+        default: "0.35"
+        type: string
       save_sample_as:
         description: "Optional: also save the converted WAV as a voice sample at inputs/voices/<this name> (for building language clones)"
         required: false
@@ -55,6 +76,10 @@ jobs:
     steps:
       - name: Validate output mode
         env:
+          MASTER_PRESET: ${{ inputs.master_preset }}
+          RVC_INDEX_RATE: ${{ inputs.rvc_index_rate }}
+          RVC_PROTECT: ${{ inputs.rvc_protect }}
+          OPENVOICE_TAU: ${{ inputs.openvoice_tau }}
           VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
         run: |
           if [ "${{ inputs.output_mode }}" = "encrypted" ] && [ -z "$VOICE_PASSPHRASE" ]; then
@@ -84,7 +109,7 @@ jobs:
         run: pip install -q -r requirements.txt
       - name: Install Applio (only when this voice has a trained RVC model)
         run: |
-          SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/-*$//')
+          SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-')
           if [ -f "voices/$SLUG/rvc/model.pth" ] || [ -f "voices/$SLUG/rvc/model.pth.enc" ]; then
             git clone --depth 1 https://github.com/IAHispano/Applio.git Applio
             cd Applio && bash run-install.sh
@@ -93,7 +118,7 @@ jobs:
             echo "No RVC model for this voice; Seed-VC engine will be used."
           fi
       - name: Install OpenVoice (fallback engine)
-        # OpenVoice is installed for every engine as the fast fallback
+        if: inputs.engine == 'auto' || inputs.engine == 'openvoice'
         run: |
           pip install --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
           pip install "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
