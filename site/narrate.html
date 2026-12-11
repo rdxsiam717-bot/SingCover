@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Narrate — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23e3aa3e'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=26">
+<link rel="stylesheet" href="assets/style.css?v=30">
 </head>
 <body>
 <nav class="topnav">
@@ -99,8 +99,18 @@
             <option value="seedvc">Seed-VC conversion</option>
             <option value="rvc">RVC conversion (trained voices)</option>
             <option value="openvoice">OpenVoice conversion</option>
+            <option value="f5tts">F5-TTS — zero-shot clone speech (English)</option>
+            <option value="knnvc">kNN-VC conversion — strong identity</option>
           </select>
-          <p class="engine-note">Auto performs with Chatterbox first, then XTTS, then the studio conversion chain. If an engine fails, the next takes over automatically and the result tells you which engine spoke.</p>
+          <p class="engine-note">Auto performs with Chatterbox first, then F5-TTS, then XTTS, then the studio conversion chain. If an engine fails, the next takes over automatically and the result tells you which engine spoke.</p>
+        </div>
+        <div class="field">
+          <label class="f" for="intensity-range">Emotion intensity <span id="intensity-val" class="chip">1.0</span></label>
+          <input type="range" id="intensity-range" min="0.5" max="1.5" step="0.1" value="1.0">
+          <label class="f" for="speed-range">Delivery speed <span id="speed-val" class="chip">1.00</span></label>
+          <input type="range" id="speed-range" min="0.8" max="1.2" step="0.05" value="1.0">
+          <label class="f" for="master-preset">Mastering preset</label>
+          <select id="master-preset"><option value="natural" selected>Natural — clean and close</option><option value="broadcast">Broadcast — punchy and present</option><option value="warm">Warm — soft and rich</option><option value="bright">Bright — crisp and airy</option></select>
         </div>
         <div class="field">
           <label class="f">Result storage</label>
@@ -146,7 +156,7 @@
 </nav>
 
 <div id="toasts"></div>
-<script src="assets/api.js?v=26"></script>
+<script src="assets/api.js?v=30"></script>
 <script>
 const $ = id => document.getElementById(id);
 const EMOTIONS = ["neutral","warm","calm","gentle","joyful","excited","serious","confident","storytelling","sad","hopeful","grateful","question","farewell","announcement","curious","surprised","determined","reflective","urgent","proud","tender","playful","dramatic","reassuring"];
@@ -433,6 +443,8 @@ $("go").addEventListener("click", async () => {
       script: $("script").value, voice,
       language: $("language").value, emotion_mode: emotionMode,
       engine: $("engine").value, quality: $("quality").value,
+      intensity: $("intensity-range").value, speed: $("speed-range").value,
+      master_preset: $("master-preset").value,
       output_mode: modeValue("output-mode")
     });
     toast("Narration started. It appears below and on the Runs page.", "ok");
@@ -442,6 +454,10 @@ $("go").addEventListener("click", async () => {
   btn.disabled = false; btn.textContent = "Generate voiceover";
 });
 initReveals(); initFx();
+    [["intensity-range","intensity-val"],["speed-range","speed-val"]].forEach(([r,v])=>{
+      const el=document.getElementById(r); if(!el) return;
+      el.addEventListener("input",()=>{ document.getElementById(v).textContent = Number(el.value).toFixed(r==="speed-range"?2:1); });
+    });
 </script>
 </body>
 </html>
