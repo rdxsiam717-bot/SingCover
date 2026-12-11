@@ -131,7 +131,7 @@ jobs:
           cp "$WAV" "inputs/voices/${{ inputs.save_sample_as }}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add "inputs/voices/${{ inputs.save_sample_as }}"
+          git add -f "inputs/voices/${{ inputs.save_sample_as }}"
           git commit -m "Save converted voice sample: ${{ inputs.save_sample_as }}" || echo "nothing to commit"
           git push
       - name: Upload result
