@@ -8,7 +8,7 @@ dynamically. The guide performance is generated with Edge neural voices,
 then converted into the saved clone with the same Seed-VC / RVC engine,
 performance restore and mastering as song conversion.
 """
-import argparse, asyncio, json, re, shutil, subprocess, sys
+import argparse, asyncio, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -237,6 +237,45 @@ def narrate_xtts(lines, language, reference: Path, work: Path) -> Path:
     return _concat_parts(parts, work, "xtts")
 
 
+def _scale_prosody(value, factor):
+    m = re.match(r"([+-]?\d+)(%|Hz)", value)
+    if not m:
+        return value
+    return f"{int(round(int(m.group(1)) * factor)):+d}{m.group(2)}"
+
+
+def _apply_delivery_controls():
+    intensity = float(os.environ.get("NARRATE_INTENSITY", "1.0"))
+    speed = float(os.environ.get("NARRATE_SPEED", "1.0"))
+    for key, (rate, pitch, volume, pause) in list(EMOTIONS.items()):
+        EMOTIONS[key] = (_scale_prosody(rate, intensity), _scale_prosody(pitch, intensity), _scale_prosody(volume, intensity), round(pause / speed, 3))
+    print(f"Delivery controls: intensity={intensity}, speed={speed}")
+    return speed
+
+
+def _apply_speed(raw, work, speed):
+    if abs(speed - 1.0) < 0.01:
+        return raw
+    out = work / "narration_speed.wav"
+    run(["ffmpeg", "-y", "-i", str(raw), "-filter:a", f"atempo={speed}", str(out)])
+    return out
+
+
+def _f5tts(lines, prepared_voice, work, quality="standard"):
+    langs = {detect_language(line["text"]) for line in lines}
+    if langs - {"en"}:
+        raise RuntimeError(f"f5tts: English only, got {sorted(langs)}")
+    from f5_tts.api import F5TTS
+    reference = prepared_voice / "reference.wav"
+    model = F5TTS()
+    parts = []
+    for i, line in enumerate(lines):
+        wav = work / f"f5_{i}.wav"
+        model.infer(ref_file=str(reference), ref_text="", gen_text=line["text"], file_wave=str(wav))
+        parts.append((wav, EMOTIONS[line["emotion"]][3]))
+    return _concat_parts(parts, work, "narration_f5tts")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--script-file", required=True, help="UTF-8 text file with the narration script")
@@ -245,12 +284,13 @@ def main():
     ap.add_argument("--emotion-mode", default="auto", choices=["script", "auto"],
                     help="script: follow [emotion] tags; auto: infer emotion per line dynamically")
     ap.add_argument("--engine", default="auto",
-                    choices=["auto", "studio", "chatterbox", "xtts", "seedvc", "rvc", "openvoice"],
+                    choices=["auto", "studio", "chatterbox", "f5tts", "xtts", "seedvc", "rvc", "knnvc", "openvoice"],
                     help="auto: Chatterbox -> XTTS -> studio chain; studio: Edge guide + conversion chain")
     ap.add_argument("--quality", default="premium", choices=["preview", "premium"])
     ap.add_argument("--encrypt-output", action="store_true")
     ap.add_argument("--out", default=str(ROOT / "outputs"))
     args = ap.parse_args()
+    delivery_speed = _apply_delivery_controls()
 
     script = Path(args.script_file).read_text(encoding="utf-8")
     lines = parse_script(script, args.emotion_mode)
