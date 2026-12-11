@@ -11,6 +11,16 @@ on:
       voice_name:
         description: "Voice name (for remove / rename)"
         required: false
+      demo_language:
+        description: "Demo language (make-demo)"
+        required: false
+        default: en
+        type: choice
+        options: [en, hi, bn]
+      demo_text:
+        description: "Demo sentences (make-demo; blank uses the default)"
+        required: false
+        type: string
       new_name:
         description: "New name (rename only)"
         required: false
@@ -40,13 +50,14 @@ jobs:
           PY
               ;;
             make-demo)
-              d="voices/$(slug '${{ inputs.voice_name }}')"
-              ffmpeg -y -v error -i "$d/reference.wav" -t 12 -af loudnorm=I=-16:TP=-1.5 -codec:a libmp3lame -b:a 128k "$d/demo.mp3"
-              python3 - "$d" <<'PY'
-          import json, pathlib, sys
-          p = pathlib.Path(sys.argv[1]) / "profile.json"
-          d = json.loads(p.read_text()); d["demo"] = True; d["demo_seconds"] = 12.0
-          p.write_text(json.dumps(d, indent=2))
+              slug_v="$(slug '${{ inputs.voice_name }}')"
+              pip install -q edge-tts soundfile librosa
+              pip install -q --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
+              pip install -q "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
+              python -c "from openvoice.api import ToneColorConverter; print('OpenVoice import OK')"
+              OPENVOICE_TAU=0.35 python src/make_demo.py --voice "$slug_v" --language "${{ inputs.demo_language }}" --text "${{ inputs.demo_text }}"
+              python3 - <<'PY'
+          import json, pathlib
           idx = [json.loads(q.read_text()) for q in sorted(pathlib.Path("voices").glob("*/profile.json"))]
           pathlib.Path("voices/index.json").write_text(json.dumps(idx, indent=2))
           print("Demo created")
