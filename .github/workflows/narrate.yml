@@ -94,6 +94,7 @@ jobs:
       - name: Install narration engines (Chatterbox, XTTS, OpenVoice fallback)
         run: |
           pip install chatterbox-tts || echo "Chatterbox install failed; chain will skip it"
+          pip install f5-tts || echo "F5-TTS install failed; chain will skip it"
           pip install TTS || echo "XTTS install failed; chain will skip it"
           pip install --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
           pip install "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
@@ -115,6 +116,9 @@ jobs:
       - name: Create narration
         env:
           VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+          NARRATE_INTENSITY: ${{ inputs.intensity }}
+          NARRATE_SPEED: ${{ inputs.speed }}
+          MASTER_PRESET: ${{ inputs.master_preset }}
         run: |
           ENCRYPT_FLAG=""
           if [ "${{ inputs.output_mode }}" = "encrypted" ]; then ENCRYPT_FLAG="--encrypt-output"; fi
