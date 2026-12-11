@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Narrate — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23e3aa3e'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=17">
+<link rel="stylesheet" href="assets/style.css?v=20">
 </head>
 <body>
 <nav class="topnav">
@@ -25,16 +25,27 @@
 <main class="wrap">
   <div class="narrate-grid">
     <div class="convert-col">
-      <section class="card step-card reveal">
-        <div class="step-head"><span class="step-chip" id="chip-script">1</span><div><h2>The script</h2><p>One sentence per line. Tag a line with an emotion, or let the delivery follow the words.</p></div></div>
+      <section class="card step-card">
+        <div class="step-head"><span class="step-chip" id="chip-script">1</span><div><h2>The script</h2><p>Plain text is fine — Enhance places the emotions. Or start from a preset.</p></div></div>
+        <div class="preset-row" aria-label="Script presets">
+          <span class="preset-label">Start from</span>
+          <button type="button" class="chip-btn preset" data-preset="welcome">Welcome</button>
+          <button type="button" class="chip-btn preset" data-preset="story">Story</button>
+          <button type="button" class="chip-btn preset" data-preset="motivation">Motivation</button>
+          <button type="button" class="chip-btn preset" data-preset="announcement">Announcement</button>
+          <button type="button" class="chip-btn preset" data-preset="trilingual">Trilingual</button>
+        </div>
         <div class="field script-editor">
           <label class="f" for="script">Script</label>
           <textarea id="script" rows="9" placeholder="[warm] Welcome, and thank you for being here today.&#10;[storytelling] Once upon a time, in a small town by the river...&#10;আজ আমরা একটি নতুন যাত্রা শুরু করছি।&#10;यह कहानी हर उस इंसान के लिए है जो हार नहीं मानता।"></textarea>
-          <p class="hint"><span id="script-meta">0 lines · 0 characters</span>. Mixed languages work — each line is detected on its own.</p>
           <div class="script-tools">
+            <button type="button" class="btn small enhance-btn" id="enhance-script">✦ Enhance with emotions</button>
+            <button type="button" class="btn small ghost" id="undo-enhance" disabled>Undo enhance</button>
+            <button type="button" class="btn small ghost" id="strip-tags">Remove tags</button>
             <button type="button" class="btn small ghost" id="sample-script">Load sample script</button>
             <button type="button" class="btn small ghost" id="clear-script">Clear</button>
           </div>
+          <p class="hint"><span id="script-meta">0 lines · 0 characters</span>. Enhance reads your script and places the best-matching emotion on every line, splitting long lines for natural pacing. Mixed languages work — each line is detected on its own.</p>
         </div>
         <div class="field">
           <label class="f">Insert emotion tag</label>
@@ -43,7 +54,7 @@
         </div>
       </section>
 
-      <section class="card step-card reveal">
+      <section class="card step-card">
         <div class="step-head"><span class="step-chip" id="chip-voice">2</span><div><h2>Voice and feeling</h2><p>Who speaks, and how the emotion is decided.</p></div></div>
         <div class="field">
           <label class="f" for="voice-select">Saved voice</label>
@@ -94,29 +105,30 @@
         <div class="field">
           <label class="f">Result storage</label>
           <div class="mode-toggle" id="output-mode">
-            <button type="button" data-mode="open" class="on">Open</button>
-            <button type="button" data-mode="encrypted">Encrypted</button>
+            <button type="button" class="mode-opt sel" data-mode="open"><b>Open</b><span>Ready MP3 + WAV you can play and download straight from the run. Stored plainly in the public repo.</span></button>
+            <button type="button" class="mode-opt" data-mode="encrypted" data-mode-encrypted disabled><b>Encrypted</b><span>AES-256 sealed result. Only your passphrase opens it; the public repo shows nothing usable.</span><span class="lock"></span></button>
           </div>
-          <p class="hint" id="mode-hint"></p>
+          <p class="hint" data-mode-note></p>
         </div>
       </section>
     </div>
 
     <div class="convert-col">
-      <section class="card step-card reveal">
+      <section class="card step-card">
         <div class="step-head"><span class="step-chip" id="chip-preview">3</span><div><h2>Delivery preview</h2><p>How each line will be performed.</p></div></div>
         <div id="line-preview"><div class="empty">Write your script and the delivery plan appears here, line by line.</div></div>
       </section>
 
-      <section class="card review-card reveal">
+      <section class="card review-card">
         <h2>Your narration</h2>
         <div class="sum-row"><span>Voice</span><b id="sum-voice">—</b></div>
         <div class="sum-row"><span>Language</span><b id="sum-lang">Auto-detect</b></div>
         <div class="sum-row"><span>Emotion</span><b id="sum-emotion">Dynamic</b></div>
         <div class="sum-row"><span>Engine</span><b id="sum-engine">Auto</b></div>
         <div class="sum-row"><span>Lines</span><b id="sum-lines">0</b></div>
+        <div class="sum-row"><span>Estimated length</span><b id="sum-duration">0s</b></div>
         <div class="sum-row"><span>Storage</span><b id="sum-mode">Open</b></div>
-        <button class="btn big" id="go" style="width:100%;margin-top:16px">Create narration</button>
+        <button class="btn big" id="go" style="width:100%;margin-top:16px">Generate voiceover</button>
         <p class="hint" style="margin-top:10px">Runs on GitHub's free machines. A short script usually finishes in 10–25 minutes; the player appears here when it lands.</p>
         <div id="started-run" style="margin-top:12px"></div>
       </section>
@@ -134,10 +146,10 @@
 </nav>
 
 <div id="toasts"></div>
-<script src="assets/api.js?v=17"></script>
+<script src="assets/api.js?v=20"></script>
 <script>
 const $ = id => document.getElementById(id);
-const EMOTIONS = ["neutral","warm","calm","gentle","joyful","excited","serious","confident","storytelling","sad","hopeful","grateful","question","farewell","announcement"];
+const EMOTIONS = ["neutral","warm","calm","gentle","joyful","excited","serious","confident","storytelling","sad","hopeful","grateful","question","farewell","announcement","curious","surprised","determined","reflective","urgent","proud","tender","playful","dramatic","reassuring"];
 const AUTO_CUES = [
   ["excited", ["amazing","incredible","finally","wow","অসাধারণ","অবশেষে","वाह","शानदार","आखिरकार"]],
   ["joyful", ["happy","joy","celebrate","wonderful","delight","আনন্দ","খুশি","উৎসব","खुशी","जश्न","मज़ा"]],
@@ -149,7 +161,17 @@ const AUTO_CUES = [
   ["storytelling", ["once upon","long ago","there was","একদা","একসময়","एक समय","बहुत पहले"]],
   ["farewell", ["goodbye","farewell","see you","বিদায়","আবার দেখা","अलविदा","फिर मिलेंगे"]],
   ["announcement", ["announcing","introducing","welcome to","ঘোষণা","স্বাগতম","घोषणा","स्वागत"]],
-  ["warm", ["welcome","dear","love","friend","প্রিয়","ভালোবাসা","प्यार","दोस्त"]]
+  ["warm", ["welcome","dear","love","friend","প্রিয়","ভালোবাসা","प्यार","दोस्त"]],
+  ["curious", ["wonder","what if","how does","why does","কীভাবে","কেন","कैसे","क्यों"]],
+  ["surprised", ["suddenly","unexpected","can't believe","হঠাৎ","অবাক","अचानक","हैरान"]],
+  ["proud", ["proud","achievement","we did it","গর্ব","অর্জন","गर्व","उपलब्धि"]],
+  ["determined", ["will not give up","never give up","keep going","no matter what","হার মানব না","हार नहीं मान","रुकेंगे नहीं"]],
+  ["reflective", ["remember when","looking back","years ago","মনে পড়ে","ফিরে দেখি","याद है","पीछे मुड़कर"]],
+  ["urgent", ["right now","immediately","hurry","before it is too late","এখনই","তাড়াতাড়ি","अभी","जल्दी"]],
+  ["tender", ["gently","softly","hold my hand","আলতো","কোমল","धीरे से","नरमी"]],
+  ["playful", ["fun","laugh","silly","মজা","হাসি","मस्ती","हंसी"]],
+  ["dramatic", ["at that moment","everything changed","the silence","সেই মুহূর্তে","সব বদলে","उस पल","सब बदल"]],
+  ["reassuring", ["it will be okay","don't worry","you are not alone","চিন্তা করো না","সব ঠিক","चिंता मत","सब ठीक"]]
 ];
 function detectLang(t) {
   if (/[\u0980-\u09FF]/.test(t)) return "bn";
@@ -190,7 +212,10 @@ function parseLines() {
 const LANG_NAMES = { en: "English", bn: "Bangla", hi: "Hindi" };
 function paintPreview() {
   const lines = parseLines();
-  $("script-meta").textContent = `${lines.length} line${lines.length === 1 ? "" : "s"} · ${$("script").value.length} characters`;
+  const words = lines.reduce((a, l) => a + l.text.split(/\s+/).filter(Boolean).length, 0);
+  const totalSec = lines.reduce((a, l) => a + estSeconds(l.text), 0);
+  $("script-meta").textContent = `${lines.length} line${lines.length === 1 ? "" : "s"} · ${words} words · about ${totalSec < 60 ? Math.round(totalSec) + "s" : Math.floor(totalSec / 60) + "m " + Math.round(totalSec % 60) + "s"} of voice`;
+  $("sum-duration").textContent = totalSec < 60 ? Math.round(totalSec) + "s" : Math.floor(totalSec / 60) + "m " + Math.round(totalSec % 60) + "s";
   $("sum-lines").textContent = lines.length;
   $("chip-script").classList.toggle("done", lines.length > 0);
   $("chip-preview").classList.toggle("done", lines.length > 0);
@@ -204,6 +229,7 @@ function paintPreview() {
       <div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap">
         <span class="pill gold">${l.emotion}${l.src === "auto" ? " · dynamic" : ""}</span>
         <span class="pill">${LANG_NAMES[lang]}</span>
+        <span class="pill">≈${estSeconds(l.text).toFixed(1)}s</span>
       </div></div></div>`;
   }).join("");
 }
@@ -259,8 +285,9 @@ async function loadVoices() {
   $(id).addEventListener("input", paintSummary);
   $(id).addEventListener("change", paintSummary);
 });
-$("output-mode").addEventListener("click", () => setTimeout(paintSummary, 0));
-initModeToggle("output-mode", "mode-hint");
+$("output-mode").addEventListener("click", () => paintSummary());
+initModeToggle("output-mode");
+refreshModeAvailability().then(() => paintSummary());
 function updateDemoBtn() {
   const v = (window._voicesByName || {})[$("voice-select").value];
   const btn = $("voice-demo-btn");
@@ -304,6 +331,90 @@ async function watchLatest(sinceIso) {
     if (run.conclusion === "success") renderResultPlayer($("narrate-player"), run.id);
   }
 }
+function estSeconds(text) { return Math.max(1.2, text.length / 13.5); }
+const ROTATE = { warm: "hopeful", hopeful: "warm", calm: "gentle", gentle: "calm",
+  joyful: "excited", excited: "joyful", storytelling: "warm", neutral: "warm",
+  confident: "announcement", announcement: "confident", serious: "confident",
+  grateful: "warm", farewell: "grateful", sad: "gentle", question: "storytelling",
+  curious: "storytelling", surprised: "excited", determined: "confident",
+  reflective: "storytelling", urgent: "serious", proud: "confident",
+  tender: "gentle", playful: "joyful", dramatic: "storytelling", reassuring: "calm" };
+function enhanceEmotion(text, i, total) {
+  const low = text.toLowerCase();
+  let e = autoEmotion(text);
+  if (text.trim().endsWith("?") && ["neutral", "hopeful", "warm"].includes(e)) e = "question";
+  if (e === "neutral") {
+    if (/\b(hello|hi|hey|welcome|good (morning|afternoon|evening))\b/.test(low) || /স্বাগত|नमस्ते|स्वागत/.test(text)) e = "warm";
+    else if (/\b(thank|thanks|grateful|appreciate)\b/.test(low)) e = "grateful";
+    else if (/\b(remember|imagine|picture|listen)\b/.test(low)) e = "storytelling";
+    else if (/\b(now|today|introducing|presents|announce)\b/.test(low)) e = "announcement";
+    else if (/\b(never|always|must|will)\b/.test(low)) e = "confident";
+    else if (/\b(please|kindly|gently|softly)\b/.test(low)) e = "gentle";
+    else if (/\d{4}|\d+%|\$\d/.test(text)) e = "announcement";
+  }
+  if (i === 0 && (e === "neutral")) e = "warm";
+  if (i === total - 1 && /\b(thank|bye|goodbye|see you|take care)\b/.test(low)) e = "grateful";
+  return e;
+}
+function splitLong(line) {
+  const sentences = line.match(/[^.!?।…]+[.!?।…]+\s*/g) || [line];
+  if (sentences.length > 1 && line.length > 70) return sentences.map(x => x.trim()).filter(Boolean);
+  if (line.length <= 150) return [line];
+  const parts = line.match(/[^.!?।…]+[.!?।…]+\s*/g) || [line];
+  const out = []; let cur = "";
+  for (const p of parts) {
+    if ((cur + p).length > 150 && cur) { out.push(cur.trim()); cur = p; } else cur += p;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out.length ? out : [line];
+}
+let preEnhanceScript = null;
+$("undo-enhance").addEventListener("click", () => {
+  if (preEnhanceScript === null) return;
+  $("script").value = preEnhanceScript;
+  preEnhanceScript = null;
+  $("undo-enhance").disabled = true;
+  paintSummary(); toast("Enhance undone — your original script is back, word for word.");
+});
+$("enhance-script").addEventListener("click", () => {
+  preEnhanceScript = $("script").value;
+  const raw = $("script").value.split("\n").map(l => l.trim()).filter(Boolean)
+    .map(l => l.replace(/^\[[a-zA-Z ]+\]\s*/, ""));
+  if (!raw.length) return toast("Write your script first, then Enhance.", "err");
+  const lines = raw.flatMap(splitLong);
+  const counts = {};
+  let prev = "", prevPrev = "";
+  const tagged = lines.map((t, i) => {
+    let e = enhanceEmotion(t, i, lines.length);
+    if (e === prev && e === prevPrev) e = ROTATE[e] || "warm";
+    prevPrev = prev; prev = e;
+    counts[e] = (counts[e] || 0) + 1;
+    return `[${e}] ${t}`;
+  });
+  $("script").value = tagged.join("\n");
+  $("undo-enhance").disabled = false;
+  emotionMode = "script";
+  $("emotion-mode").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.mode === "script"));
+  paintSummary();
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([e, n]) => `${n} ${e}`).join(", ");
+  toast(`Enhanced: ${tagged.length} lines tagged (${top}). Adjust any tag before generating.`, "ok");
+});
+$("strip-tags").addEventListener("click", () => {
+  $("script").value = $("script").value.split("\n").map(l => l.replace(/^\s*\[[a-zA-Z ]+\]\s*/, "")).join("\n");
+  paintSummary(); toast("Emotion tags removed.");
+});
+const PRESETS = {
+  welcome: "Welcome, and thank you for being here today.\nThis is a place built for curious minds and honest work.\nWe are glad you found us, and we hope you stay a while.",
+  story: "Once upon a time, in a small town by the river, a young singer practised every dawn.\nSuddenly, one morning, everything changed.\nAt that moment, the silence itself seemed to listen.",
+  motivation: "You will not give up, no matter what stands in your way.\nEvery small step you take today builds the person you become tomorrow.\nKeep going — your future self is already proud of you.",
+  announcement: "Announcing something we have been building for a long time.\nIntroducing a studio that speaks in your own voice, in three languages.\nIt is ready right now, and it begins with your first script.",
+  trilingual: "Welcome, and thank you for being here today.\nআজ আমরা একটি নতুন যাত্রা শুরু করছি, আর এই যাত্রা আমাদের সবার।\nयह कहानी हर उस इंसान के लिए है जो हार नहीं मानता।\nThank you for listening, from my heart."
+};
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+  $("script").value = PRESETS[b.dataset.preset] || "";
+  preEnhanceScript = null; $("undo-enhance").disabled = true;
+  paintSummary(); toast("Preset loaded. Press Enhance to place the emotions.", "ok");
+}));
 $("sample-script").addEventListener("click", () => {
   $("script").value = "[warm] Welcome, and thank you for being here today.\n[storytelling] Once upon a time, in a small town by the river, a young singer practised every dawn...\n[hopeful] Tomorrow will be brighter, I truly believe it.\nআজ আমরা একটি নতুন যাত্রা শুরু করছি, আর এই যাত্রা আমাদের সবার।\nयह कहानी हर उस इंसान के लिए है जो हार नहीं मानता।\n[grateful] Thank you for listening, from my heart.";
   paintSummary();
@@ -328,8 +439,9 @@ $("go").addEventListener("click", async () => {
     watchLatest(since);
     watchTimer = setInterval(() => watchLatest(since), 8000);
   } catch (e) { toast(e.message, "err"); }
-  btn.disabled = false; btn.textContent = "Create narration";
+  btn.disabled = false; btn.textContent = "Generate voiceover";
 });
+initReveals(); initFx();
 </script>
 </body>
 </html>
