@@ -61,7 +61,7 @@ jobs:
           if [ ! -d Applio/.venv ]; then
             git clone --depth 1 https://github.com/IAHispano/Applio.git Applio-src
             cp -r Applio-src/. Applio/
-            cd Applio && bash run-install.sh
+            cd Applio && python3 -m venv .venv && .venv/bin/pip install -q --upgrade pip && .venv/bin/pip install -q -r requirements.txt
           fi
           ls Applio/.venv/bin/python
       - name: Train (CPU; checkpoints resume on re-run)
