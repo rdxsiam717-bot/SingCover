@@ -22,7 +22,7 @@ on:
       engine:
         description: "Conversion engine"
         type: choice
-        options: [auto, studio, chatterbox, xtts, seedvc, rvc, openvoice]
+        options: [auto, studio, chatterbox, f5tts, xtts, seedvc, rvc, openvoice, knnvc]
         default: auto
       quality:
         description: "Quality"

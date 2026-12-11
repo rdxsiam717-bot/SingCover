@@ -20,7 +20,7 @@ on:
       engine:
         description: "Conversion engine"
         type: choice
-        options: [auto, seedvc, rvc, openvoice]
+        options: [auto, seedvc, rvc, openvoice, knnvc]
         default: auto
       ambience:
         description: "Natural ambience under the voice"
