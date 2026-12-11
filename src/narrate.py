@@ -353,6 +353,7 @@ def main():
     if guide is None:
         guide = converted  # direct-clone engines: dynamics already performed
     restored = restore_performance(converted, guide, work)
+    restored = _apply_speed(restored, work, delivery_speed)
     final = master(restored, work, preset=os.environ.get("MASTER_PRESET", "natural"))
 
     report = run_quality_gate(final, guide)
