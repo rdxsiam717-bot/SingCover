@@ -35,6 +35,12 @@ on:
         type: choice
         options: [premium, preview]
         default: premium
+      separation:
+        description: "Vocal separation (auto skips clean voice inputs)"
+        required: false
+        default: auto
+        type: choice
+        options: [auto, "on", "off"]
       save_sample_as:
         description: "Optional: also save the converted WAV as a voice sample at inputs/voices/<this name> (for building language clones)"
         required: false
@@ -92,6 +98,7 @@ jobs:
           pip install --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
           pip install "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
           python -c "from openvoice import se_extractor; from openvoice.api import ToneColorConverter; print('OpenVoice import OK')"
+          python -c "import torch; torch.hub.load('snakers4/silero-vad', 'silero_vad', trust_repo=True); print('Silero VAD OK')"
           python - <<'PY'
           from huggingface_hub import snapshot_download
           snapshot_download("myshell-ai/OpenVoiceV2", local_dir="checkpoints_v2")
@@ -114,7 +121,7 @@ jobs:
           if [ "${{ inputs.output_mode }}" = "encrypted" ]; then ENCRYPT_FLAG="--encrypt-output"; fi
           python src/pipeline.py --song "$SONG" --voice "${{ inputs.voice }}" \
             --engine "${{ inputs.engine }}" --ambience "${{ inputs.ambience }}" \
-            --pitch-shift "${{ inputs.pitch_shift }}" --quality "${{ inputs.quality }}" \
+            --pitch-shift "${{ inputs.pitch_shift }}" --quality "${{ inputs.quality }}" --separation "${{ inputs.separation }}" \
             $ENCRYPT_FLAG --out outputs/
       - name: Save converted sample (optional)
         if: inputs.save_sample_as != '' && inputs.output_mode == 'open'
