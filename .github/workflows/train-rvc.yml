@@ -42,7 +42,7 @@ jobs:
           python3 - <<'PY'
           import os, subprocess, glob, shutil
           slug = os.environ["SLUG"]
-          srcs = sorted(glob.glob(f"voices/{slug}/dataset/session-*.wav")) + sorted(glob.glob(f"voices/{slug}/dataset/session-*.wav.enc"))
+          srcs = sorted(glob.glob(f"voices/{slug}/dataset/*.wav")) + sorted(glob.glob(f"voices/{slug}/dataset/*.wav.enc"))
           if not srcs:
               raise SystemExit("No dataset sessions for this voice. Record with the mic studio or add a sample first.")
           for s in srcs:
