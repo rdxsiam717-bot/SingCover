@@ -133,7 +133,7 @@ def _rvc(vocal: Path, voice_dir: Path, work: Path, pitch_shift: int) -> Path:
           "--pth-path", str(model.resolve()),
           "--index-path", str(index.resolve()) if index.exists() else "",
           "--pitch", str(pitch_shift), "--f0-method", "rmvpe",
-          "--index-rate", os.environ.get("RVC_INDEX_RATE", "0.75"), "--protect", os.environ.get("RVC_PROTECT", "0.33"), "--split-audio"],
+          "--index-rate", os.environ.get("RVC_INDEX_RATE", "0.75"), "--protect", os.environ.get("RVC_PROTECT", "0.33")],
          cwd=str(applio))
     if not out.exists():
         raise RuntimeError("Applio RVC produced no output")
@@ -219,8 +219,12 @@ def _pitch_match(converted: Path, source: Path, work: Path) -> Path:
     conv_f0 = median_f0(converted)
     if not src_f0 or not conv_f0:
         return converted
+    while conv_f0 > src_f0 * 1.8:
+        conv_f0 /= 2.0
+    while conv_f0 < src_f0 / 1.8:
+        conv_f0 *= 2.0
     semis = 12 * math.log2(src_f0 / conv_f0)
-    semis = max(-8.0, min(8.0, semis))
+    semis = max(-12.0, min(12.0, semis))
     print(f"Pitch match: source {src_f0:.0f} Hz, converted {conv_f0:.0f} Hz, shift {semis:+.1f} semitones", flush=True)
     if abs(semis) < 0.5:
         return converted
@@ -237,6 +241,15 @@ def _knnvc(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Path:
     reasonable time for short and medium takes.
     """
     import torch
+    try:
+        import soundfile as _sf
+        import torchaudio as _ta
+        def _sf_load(uri, *args, **kwargs):
+            data, sr = _sf.read(str(uri), dtype="float32", always_2d=True)
+            return torch.from_numpy(data.T.copy()), sr
+        _ta.load = _sf_load
+    except Exception as _e:
+        print(f"kNN-VC soundfile loader patch skipped: {_e}", flush=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     knn_vc = torch.hub.load("bshall/knn-vc", "knn_vc", trust_repo=True,
                             pretrained=True, device=device)
