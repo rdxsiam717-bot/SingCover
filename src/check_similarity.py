@@ -51,11 +51,18 @@ def main():
     ref = ROOT / "voices" / args.voice / "reference.wav"
     ref_se = embed(converter, ref, work)
     cand_se = embed(converter, Path(args.candidate), work)
+    from convert import median_f0
+    ref_f0 = median_f0(ref)
+    cand_f0 = median_f0(Path(args.candidate))
+    ratio = (cand_f0 / ref_f0) if ref_f0 and cand_f0 else 0.0
+    print(f"F0 reference {ref_f0:.0f} Hz, candidate {cand_f0:.0f} Hz, ratio {ratio:.2f}", flush=True)
     cos = float(torch.nn.functional.cosine_similarity(
         ref_se.flatten().float(), cand_se.flatten().float(), dim=0))
     verdict = "PRECISE MATCH" if cos >= args.threshold else "BELOW THRESHOLD"
     print(f"SIMILARITY {args.voice} vs {args.candidate}: {cos:.4f} (threshold {args.threshold}) -> {verdict}", flush=True)
     out = {"voice": args.voice, "candidate": args.candidate,
+           "reference_f0_hz": round(ref_f0, 1), "candidate_f0_hz": round(cand_f0, 1),
+           "f0_ratio": round(ratio, 3),
            "cosine_similarity": round(cos, 4), "threshold": args.threshold,
            "precise": cos >= args.threshold}
     (work / "similarity.json").write_text(json.dumps(out, indent=2))

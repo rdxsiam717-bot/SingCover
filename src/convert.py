@@ -180,7 +180,7 @@ def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Pa
         out = work / f"ov_{i:03d}.wav"
         kwargs = {}
         if "tau" in sig.parameters:
-            kwargs["tau"] = float(os.environ.get("OPENVOICE_TAU", "0.55"))  # stronger target timbre
+            kwargs["tau"] = float(os.environ.get("OPENVOICE_TAU", "0.35"))  # stronger target timbre
         if "message" in sig.parameters:
             kwargs["message"] = "@SingCover"
         converter.convert(str(chunk), src_se, target_se, str(out), **kwargs)
@@ -192,6 +192,42 @@ def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Pa
         parts.append(out)
         print(f"OpenVoice chunk {i+1}/{len(chunks)} done", flush=True)
     return _place(parts, spans, total, work)
+
+
+def median_f0(path: Path) -> float:
+    """Median fundamental frequency (Hz) of voiced frames; 0 if none."""
+    try:
+        import librosa
+        import numpy as np
+        y, sr = librosa.load(str(path), sr=22050, mono=True)
+        f0 = librosa.yin(y, fmin=60, fmax=400, sr=sr)
+        voiced = f0[(f0 > 60) & (f0 < 400)]
+        return float(np.median(voiced)) if len(voiced) else 0.0
+    except Exception as e:  # noqa: BLE001
+        print(f"F0 measurement skipped: {e}", flush=True)
+        return 0.0
+
+
+def _pitch_match(converted: Path, source: Path, work: Path) -> Path:
+    """Shift converted audio back to the source performance's pitch register.
+
+    Tone transfer from a singing reference pulls speech pitch upward; this
+    restores the natural speaking register while keeping the timbre.
+    """
+    import math
+    src_f0 = median_f0(source)
+    conv_f0 = median_f0(converted)
+    if not src_f0 or not conv_f0:
+        return converted
+    semis = 12 * math.log2(src_f0 / conv_f0)
+    semis = max(-8.0, min(8.0, semis))
+    print(f"Pitch match: source {src_f0:.0f} Hz, converted {conv_f0:.0f} Hz, shift {semis:+.1f} semitones", flush=True)
+    if abs(semis) < 0.5:
+        return converted
+    out = work / "converted_pitchmatched.wav"
+    _run(["ffmpeg", "-y", "-v", "error", "-i", str(converted),
+          "-af", f"rubberband=pitch={2 ** (semis / 12):.5f}", str(out)])
+    return out
 
 
 def _gpu_available() -> bool:
@@ -258,6 +294,11 @@ def convert_voice(vocal: Path, voice_dir: Path, profile: dict, work: Path,
             out = _try_engine(eng, vocal, voice_dir, work, pitch_shift, quality)
             if fallbacks:
                 print(f"Engine fallback: {eng} succeeded after {fallbacks}", flush=True)
+            if os.environ.get("PITCH_MATCH", "1") == "1":
+                try:
+                    out = _pitch_match(out, vocal, work)
+                except Exception as e:  # noqa: BLE001
+                    print(f"Pitch match skipped: {e}", flush=True)
             return out, eng, fallbacks
         except Exception as e:  # noqa: BLE001 - chain must survive any engine failure
             fallbacks.append(f"{eng}: {type(e).__name__}: {e}")

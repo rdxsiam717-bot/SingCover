@@ -36,7 +36,7 @@ def run(cmd):
 
 async def synth_guide(text: str, language: str, out_mp3: Path):
     import edge_tts
-    comm = edge_tts.Communicate(text, GUIDE_VOICES[language], rate="-8%")
+    comm = edge_tts.Communicate(text, GUIDE_VOICES[language], rate="-22%")
     await comm.save(str(out_mp3))
 
 
@@ -45,9 +45,10 @@ def main():
     ap.add_argument("--voice", required=True, help="voice slug")
     ap.add_argument("--language", default="en", choices=["en", "hi", "bn"])
     ap.add_argument("--text", default="")
+    ap.add_argument("--engine", default="auto")
     args = ap.parse_args()
 
-    from convert import convert_voice; from voice_vault import prepare_voice
+    from convert import convert_voice, prepare_voice
 
     voice_dir = ROOT / "voices" / args.voice
     profile = json.loads((voice_dir / "profile.json").read_text())
@@ -60,21 +61,21 @@ def main():
     guide_mp3 = work / "guide.mp3"
     asyncio.run(synth_guide(text, args.language, guide_mp3))
     guide_wav = work / "guide.wav"
-    _a, _sr = __import__("librosa").load(str(guide_mp3), sr=44100, mono=True); __import__("soundfile").write(str(guide_wav), _a, 44100)
+    run(["ffmpeg", "-y", "-v", "error", "-i", str(guide_mp3), "-ar", "44100", "-ac", "1", str(guide_wav)])
 
     prepared = prepare_voice(voice_dir, work)
     converted, engine_used, fallbacks = convert_voice(
-        guide_wav, prepared, profile, work, engine="auto", pitch_shift=0, quality="premium")
+        guide_wav, prepared, profile, work, engine=args.engine, pitch_shift=0, quality="premium")
     print(f"Demo converted with {engine_used} (fallbacks: {fallbacks})", flush=True)
 
     demo = voice_dir / "demo.mp3"
     # Land inside 10-15 s: pad short takes with silence, trim long ones.
-    probe = type("P", (), {"stdout": "0"})() or subprocess.run(
+    probe = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
          "-of", "csv=p=0", str(converted)], capture_output=True, text=True)
-    _y, _sr2 = __import__("librosa").load(str(converted), sr=44100, mono=True); dur = len(_y) / 44100.0
+    dur = float(probe.stdout.strip() or 0)
     target = min(max(dur, 11.0), 14.5)
-    _n = int(target * 44100); _y = _y[:_n] if len(_y) >= _n else __import__("numpy").pad(_y, (0, _n - len(_y))); _y = _y / (abs(_y).max() or 1) * 0.89; __import__("soundfile").write(str(demo), _y, 44100, format="MP3"); run(["python3", "-c", "pass", str(converted),
+    run(["ffmpeg", "-y", "-v", "error", "-i", str(converted),
          "-af", f"loudnorm=I=-16:TP=-1.5:LRA=11,apad,atrim=0:{target:.2f}",
          "-codec:a", "libmp3lame", "-b:a", "128k", str(demo)])
     profile["demo"] = True
