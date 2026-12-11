@@ -154,8 +154,24 @@ def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Pa
     device = "cuda" if torch.cuda.is_available() else "cpu"
     converter = ToneColorConverter(str(ckpt_dir / "converter" / "config.json"), device=device)
     converter.load_ckpt(str(ckpt_dir / "converter" / "checkpoint.pth"))
-    target_se = converter.extract_se([str(reference)])
-    print("OpenVoice target embedding ready", flush=True)
+    # Average the target embedding over several short segments of the
+    # reference: a singing reference carries vibrato and melody, and the
+    # averaged embedding holds the singer's timbre far more precisely.
+    import soundfile as sf
+    audio, sr = sf.read(str(reference), always_2d=False)
+    if getattr(audio, "ndim", 1) > 1:
+        audio = audio.mean(axis=1)
+    seg_len = sr * 5
+    seg_paths = []
+    for i in range(0, max(len(audio), 1), seg_len):
+        seg = audio[i:i + seg_len]
+        if len(seg) < sr:  # skip fragments under 1 s
+            continue
+        sp = work / f"refseg_{len(seg_paths):02d}.wav"
+        sf.write(str(sp), seg, sr)
+        seg_paths.append(str(sp))
+    target_se = converter.extract_se(seg_paths or [str(reference)])
+    print(f"OpenVoice target embedding ready ({len(seg_paths)} segments)", flush=True)
     chunks, spans, total = _chunks(vocal, work)
     parts = []
     sig = inspect.signature(converter.convert)
@@ -164,7 +180,7 @@ def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Pa
         out = work / f"ov_{i:03d}.wav"
         kwargs = {}
         if "tau" in sig.parameters:
-            kwargs["tau"] = 0.2  # favour source prosody: tighter pitch/performance fidelity
+            kwargs["tau"] = float(os.environ.get("OPENVOICE_TAU", "0.35"))  # stronger target timbre
         if "message" in sig.parameters:
             kwargs["message"] = "@SingCover"
         converter.convert(str(chunk), src_se, target_se, str(out), **kwargs)

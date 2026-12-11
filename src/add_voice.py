@@ -108,8 +108,10 @@ def main():
 
     # Voice demo: a clean 12-second preview for the website (open voices only;
     # an encrypted voice never publishes a plain demo).
-    demo_seconds = 0
-    if not args.encrypt:
+    # A spoken-sentence demo (make-demo) is never overwritten by a reference
+    # excerpt; the excerpt is only a first placeholder for new voices.
+    demo_seconds = float(existing.get("demo_seconds", 0) or 0) if existing.get("demo_text") else 0
+    if not args.encrypt and not existing.get("demo_text"):
         demo_wav = vdir / "demo.wav"
         sf.write(str(demo_wav), ref[: 12 * 44100], 44100)
         import subprocess as _sp
@@ -136,6 +138,8 @@ def main():
         "rvc_trained": (vdir / "rvc" / "model.pth").exists() or (vdir / "rvc" / "model.pth.enc").exists(),
         "default": bool(existing.get("default", False)),
         "demo": demo_seconds > 0, "demo_seconds": demo_seconds,
+        "demo_text": existing.get("demo_text", ""),
+        "demo_language": existing.get("demo_language", ""),
     }
     (vdir / "profile.json").write_text(json.dumps(profile, indent=2))
 
