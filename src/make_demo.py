@@ -47,7 +47,7 @@ def main():
     ap.add_argument("--text", default="")
     args = ap.parse_args()
 
-    from convert import convert_voice, prepare_voice
+    from convert import convert_voice; from voice_vault import prepare_voice
 
     voice_dir = ROOT / "voices" / args.voice
     profile = json.loads((voice_dir / "profile.json").read_text())
