@@ -43,6 +43,8 @@ def main():
     ap.add_argument("--ambience-db", type=float, default=-30.0)
     ap.add_argument("--pitch-shift", type=int, default=0, help="semitones")
     ap.add_argument("--quality", default="premium", choices=["preview", "premium"])
+    ap.add_argument("--separation", default="auto", choices=["auto", "on", "off"],
+                    help="auto: skip separation for clean voice inputs under inputs/voices/")
     ap.add_argument("--encrypt-output", action="store_true",
                     help="encrypt delivered files (public-repo safe; needs VOICE_PASSPHRASE)")
     ap.add_argument("--out", default=str(ROOT / "outputs"))
@@ -65,7 +67,13 @@ def main():
     run(["ffmpeg", "-y", "-i", args.song, "-ar", "44100", "-ac", "2", str(song_wav)])
 
     # 2. Separate vocals (instrumental discarded)
-    vocal = separate_vocals(song_wav, work, quality=args.quality)
+    skip_sep = args.separation == "off" or (
+        args.separation == "auto" and "inputs/voices" in str(args.song or ""))
+    if skip_sep:
+        print("Separation skipped: input is a clean voice recording.", flush=True)
+        vocal = song_wav
+    else:
+        vocal = separate_vocals(song_wav, work, quality=args.quality)
 
     # 3. Clean the vocal: denoise, de-reverb, bleed removal
     vocal_clean = clean_vocal(vocal, work)

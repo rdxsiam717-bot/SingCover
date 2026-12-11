@@ -143,6 +143,23 @@ def _rvc(vocal: Path, voice_dir: Path, work: Path, pitch_shift: int) -> Path:
 def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Path:
     """OpenVoice V2 tone-colour conversion (chunked like Seed-VC)."""
     import torch
+    # OpenVoice's se_extractor loads Silero VAD via torch.hub, which refuses
+    # untrusted repos in non-interactive CI. Pre-trust it and force
+    # trust_repo=True for that load.
+    try:
+        hub_dir = Path(torch.hub.get_dir()); hub_dir.mkdir(parents=True, exist_ok=True)
+        trusted = hub_dir / "trusted_list"
+        entries = trusted.read_text().splitlines() if trusted.exists() else []
+        if "snakers4_silero-vad" not in entries:
+            trusted.write_text("\n".join(entries + ["snakers4_silero-vad"]) + "\n")
+    except Exception as e:  # noqa: BLE001
+        print(f"Silero trust pre-seed skipped: {e}", flush=True)
+    _orig_hub_load = torch.hub.load
+    def _trusted_hub_load(repo, *a, **k):
+        if "silero" in str(repo):
+            k["trust_repo"] = True
+        return _orig_hub_load(repo, *a, **k)
+    torch.hub.load = _trusted_hub_load
     from openvoice import se_extractor
     from openvoice.api import ToneColorConverter
     ckpt_dir = Path(os.environ.get("OPENVOICE_DIR", "checkpoints_v2"))
