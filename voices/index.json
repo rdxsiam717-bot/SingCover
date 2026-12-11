@@ -29,7 +29,7 @@
     "sessions": 1,
     "encrypted": false,
     "rvc_trained": false,
-    "default": false,
+    "default": true,
     "demo": true,
     "demo_seconds": 12.0
   },
