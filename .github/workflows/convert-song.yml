@@ -89,7 +89,9 @@ jobs:
       - name: Install OpenVoice (fallback engine)
         if: inputs.engine == 'auto' || inputs.engine == 'openvoice'
         run: |
-          pip install "git+https://github.com/myshell-ai/OpenVoice.git" || echo "OpenVoice install failed; chain will skip it"
+          pip install --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
+          pip install "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
+          python -c "from openvoice import se_extractor; from openvoice.api import ToneColorConverter; print('OpenVoice import OK')"
           python - <<'PY'
           from huggingface_hub import snapshot_download
           snapshot_download("myshell-ai/OpenVoiceV2", local_dir="checkpoints_v2")
