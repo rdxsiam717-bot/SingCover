@@ -23,7 +23,7 @@ jobs:
           lfs: true
       - name: Resolve voice slug
         run: |
-          SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-')
+          SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/-*$//')
           echo "SLUG=$SLUG" >> "$GITHUB_ENV"
       - name: Cache Applio + training checkpoints (resume across runs)
         uses: actions/cache@v4
