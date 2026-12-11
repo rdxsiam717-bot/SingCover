@@ -8,12 +8,14 @@ def _run(cmd):
     subprocess.run([str(c) for c in cmd], check=True)
 
 
-def clean_vocal(vocal: Path, work: Path) -> Path:
+def clean_vocal(vocal: Path, work: Path, light: bool = False) -> Path:
+    """light=True skips the RoFormer denoise/de-reverb passes (clean inputs)."""
     cur = vocal
     # Denoise, then de-reverb: removes separation hiss and room smear so the
     # converter hears a dry, close vocal (its ideal input).
-    for model in ["denoise_mel_band_roformer_aufr33_sdr_27.9959.ckpt",
-                  "dereverb_mel_band_roformer_anvuew_sdr_19.1729.ckpt"]:
+    models = [] if light else ["denoise_mel_band_roformer_aufr33_sdr_27.9959.ckpt",
+                               "dereverb_mel_band_roformer_anvuew_sdr_19.1729.ckpt"]
+    for model in models:
         out_dir = work / f"clean_{model[:8]}"; out_dir.mkdir(exist_ok=True)
         try:
             _run(["audio-separator", str(cur), "--model_filename", model,

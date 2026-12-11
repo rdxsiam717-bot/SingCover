@@ -76,7 +76,7 @@ def main():
         vocal = separate_vocals(song_wav, work, quality=args.quality)
 
     # 3. Clean the vocal: denoise, de-reverb, bleed removal
-    vocal_clean = clean_vocal(vocal, work)
+    vocal_clean = clean_vocal(vocal, work, light=skip_sep)
 
     # 4. Convert to the target voice (performance comes from the source).
     #    Encrypted voice files are decrypted into the work dir only.

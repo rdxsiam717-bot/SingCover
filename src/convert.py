@@ -141,45 +141,40 @@ def _rvc(vocal: Path, voice_dir: Path, work: Path, pitch_shift: int) -> Path:
 
 
 def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Path:
-    """OpenVoice V2 tone-colour conversion (chunked like Seed-VC)."""
+    """OpenVoice V2 tone-colour conversion (chunked like Seed-VC).
+
+    Speaker embeddings come from ToneColorConverter.extract_se, which needs
+    only mel extraction — no Silero VAD, no whisper, no torch.hub — so it
+    runs reliably on CPU runners.
+    """
+    import inspect
     import torch
-    # OpenVoice's se_extractor loads Silero VAD via torch.hub, which refuses
-    # untrusted repos in non-interactive CI. Pre-trust it and force
-    # trust_repo=True for that load.
-    try:
-        hub_dir = Path(torch.hub.get_dir()); hub_dir.mkdir(parents=True, exist_ok=True)
-        trusted = hub_dir / "trusted_list"
-        entries = trusted.read_text().splitlines() if trusted.exists() else []
-        if "snakers4_silero-vad" not in entries:
-            trusted.write_text("\n".join(entries + ["snakers4_silero-vad"]) + "\n")
-    except Exception as e:  # noqa: BLE001
-        print(f"Silero trust pre-seed skipped: {e}", flush=True)
-    _orig_hub_load = torch.hub.load
-    def _trusted_hub_load(repo, *a, **k):
-        if "silero" in str(repo):
-            k["trust_repo"] = True
-        return _orig_hub_load(repo, *a, **k)
-    torch.hub.load = _trusted_hub_load
-    from openvoice import se_extractor
     from openvoice.api import ToneColorConverter
     ckpt_dir = Path(os.environ.get("OPENVOICE_DIR", "checkpoints_v2"))
-    converter = ToneColorConverter(str(ckpt_dir / "converter" / "config.json"),
-                                   device="cuda" if torch.cuda.is_available() else "cpu")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    converter = ToneColorConverter(str(ckpt_dir / "converter" / "config.json"), device=device)
     converter.load_ckpt(str(ckpt_dir / "converter" / "checkpoint.pth"))
-    target_se, _ = se_extractor.get_se(str(reference), converter, vad=True)
+    target_se = converter.extract_se([str(reference)])
+    print("OpenVoice target embedding ready", flush=True)
     chunks, spans, total = _chunks(vocal, work)
     parts = []
+    sig = inspect.signature(converter.convert)
     for i, chunk in enumerate(chunks):
-        src_se, _ = se_extractor.get_se(str(chunk), converter, vad=True)
+        src_se = converter.extract_se([str(chunk)])
         out = work / f"ov_{i:03d}.wav"
-        converter.convert(audio_src_path=str(chunk), src_se=src_se, tgt_se=target_se,
-                          output_path=str(out), message="@SingCover")
+        kwargs = {}
+        if "tau" in sig.parameters:
+            kwargs["tau"] = 0.3
+        if "message" in sig.parameters:
+            kwargs["message"] = "@SingCover"
+        converter.convert(str(chunk), src_se, target_se, str(out), **kwargs)
         if pitch_shift:
             shifted = work / f"ov_{i:03d}_p.wav"
             _run(["ffmpeg", "-y", "-v", "error", "-i", str(out),
                   "-af", f"rubberband=pitch={2 ** (pitch_shift / 12):.5f}", str(shifted)])
             out = shifted
         parts.append(out)
+        print(f"OpenVoice chunk {i+1}/{len(chunks)} done", flush=True)
     return _place(parts, spans, total, work)
 
 
@@ -201,7 +196,6 @@ def engine_available(engine: str):
     """(ok, reason) without running the engine. Used to fail fast."""
     try:
         if engine == "openvoice":
-            from openvoice import se_extractor  # noqa: F401
             from openvoice.api import ToneColorConverter  # noqa: F401
         elif engine == "seedvc":
             import torch  # noqa: F401
@@ -238,7 +232,10 @@ def convert_voice(vocal: Path, voice_dir: Path, profile: dict, work: Path,
     if engine == "auto":
         chain = [e for e in ENGINE_CHAIN if e != "rvc" or has_rvc]
     else:
-        chain = [engine] + [e for e in ENGINE_CHAIN if e != engine and (e != "rvc" or has_rvc)]
+        fast = [e for e in ENGINE_CHAIN if e in ("rvc", "openvoice") and e != engine and (e != "rvc" or has_rvc)]
+        chain = [engine] + fast
+        if engine == "seedvc":
+            chain = ["seedvc"] + fast
     fallbacks = []
     for eng in chain:
         try:
