@@ -36,7 +36,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--song", required=True, help="input song (mp3/wav/flac/...)")
     ap.add_argument("--voice", required=True, help="saved voice name under voices/")
-    ap.add_argument("--engine", default="auto", choices=["auto", "seedvc", "rvc", "openvoice"])
+    ap.add_argument("--engine", default="auto", choices=["auto", "seedvc", "rvc", "knnvc", "openvoice"])
     ap.add_argument("--ambience", default="none",
                     choices=["none", "rain", "ocean", "forest", "night", "fireplace", "custom"])
     ap.add_argument("--ambience-file", default=None, help="for --ambience custom")
