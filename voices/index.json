@@ -19,25 +19,6 @@
     "demo_language": "bn"
   },
   {
-    "name": "Hriduan_EN",
-    "slug": "hriduan-en",
-    "engine": "seedvc",
-    "created": "2026-12-11",
-    "updated": "2026-12-11",
-    "consent": "owner-confirmed",
-    "notes": "",
-    "reference_seconds": 20.0,
-    "dataset_seconds": 93.6,
-    "sessions": 1,
-    "encrypted": false,
-    "rvc_trained": false,
-    "default": true,
-    "demo": true,
-    "demo_seconds": 11.0,
-    "demo_text": "Hello, I am Hriduan. This is my English voice, ready to tell your story with warmth, clarity and confidence.",
-    "demo_language": "en"
-  },
-  {
     "name": "Hriduan_HN",
     "slug": "hriduan-hn",
     "engine": "seedvc",
