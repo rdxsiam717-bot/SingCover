@@ -237,6 +237,21 @@ def narrate_xtts(lines, language, reference: Path, work: Path) -> Path:
     return _concat_parts(parts, work, "xtts")
 
 
+def _f5tts(lines, prepared_voice, work, quality="standard"):
+    langs = {detect_language(line["text"]) for line in lines}
+    if langs - {"en"}:
+        raise RuntimeError(f"f5tts: English only, got {sorted(langs)}")
+    from f5_tts.api import F5TTS
+    reference = prepared_voice / "reference.wav"
+    model = F5TTS()
+    parts = []
+    for i, line in enumerate(lines):
+        wav = work / f"f5_{i}.wav"
+        model.infer(ref_file=str(reference), ref_text="", gen_text=line["text"], file_wave=str(wav))
+        parts.append((wav, EMOTIONS[line["emotion"]][3]))
+    return _concat_parts(parts, work, "narration_f5tts")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--script-file", required=True, help="UTF-8 text file with the narration script")
@@ -245,7 +260,7 @@ def main():
     ap.add_argument("--emotion-mode", default="auto", choices=["script", "auto"],
                     help="script: follow [emotion] tags; auto: infer emotion per line dynamically")
     ap.add_argument("--engine", default="auto",
-                    choices=["auto", "studio", "chatterbox", "xtts", "seedvc", "rvc", "openvoice"],
+                    choices=["auto", "studio", "chatterbox", "f5tts", "xtts", "seedvc", "rvc", "knnvc", "openvoice"],
                     help="auto: Chatterbox -> XTTS -> studio chain; studio: Edge guide + conversion chain")
     ap.add_argument("--quality", default="premium", choices=["preview", "premium"])
     ap.add_argument("--encrypt-output", action="store_true")
