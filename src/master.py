@@ -3,16 +3,19 @@ import subprocess
 from pathlib import Path
 
 
-def master(vocal: Path, work: Path) -> Path:
+PRESETS = {
+    "natural":   "highpass=f=70,equalizer=f=250:width_type=o:width=1:g=-1.5,equalizer=f=3500:width_type=o:width=1:g=1.2",
+    "broadcast": "highpass=f=85,equalizer=f=200:width_type=o:width=1:g=-2,equalizer=f=3000:width_type=o:width=1:g=2,equalizer=f=8000:width_type=o:width=1:g=1.5,acompressor=threshold=-18dB:ratio=3:attack=5:release=120",
+    "warm":      "highpass=f=60,equalizer=f=180:width_type=o:width=1:g=1.5,equalizer=f=6000:width_type=o:width=1:g=-1.5,acompressor=threshold=-20dB:ratio=2:attack=10:release=200",
+    "bright":    "highpass=f=75,equalizer=f=4000:width_type=o:width=1:g=2.5,equalizer=f=10000:width_type=o:width=1:g=2,acompressor=threshold=-18dB:ratio=2.5:attack=5:release=120",
+}
+
+
+def master(vocal: Path, work: Path, preset: str = "natural") -> Path:
     out = work / "mastered.wav"
-    chain = (
-        "highpass=f=65,"
-        "equalizer=f=250:t=q:w=1:g=-1.5,"      # reduce mud
-        "equalizer=f=3500:t=q:w=1.2:g=1.2,"    # presence, human closeness
-        "equalizer=f=9000:t=q:w=1.5:g=-2,"     # tame sibilance harshness
-        "acompressor=threshold=-18dB:ratio=2.5:attack=8:release=120,"
-        "loudnorm=I=-14:TP=-1:LRA=9"
-    )
+    eq = PRESETS.get(preset, PRESETS["natural"])
+    chain = eq + ",loudnorm=I=-14:TP=-1:LRA=9"
+    print(f"Mastering preset: {preset}", flush=True)
     print("+ ffmpeg mastering", flush=True)
     subprocess.run(["ffmpeg", "-y", "-i", str(vocal), "-af", chain,
                     "-ar", "44100", "-ac", "2", str(out)], check=True)

@@ -243,7 +243,7 @@ def _knnvc(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Path:
     query_seq = knn_vc.get_features(str(vocal))
     matching_set = knn_vc.get_matching_set([str(reference)])
     out = work / "knnvc_out.wav"
-    knn_vc.match(query_seq, matching_set, topk=4, output_path=str(out))
+    knn_vc.match(query_seq, matching_set, topk=int(os.environ.get("KNN_TOPK", "4")), output_path=str(out))
     if pitch_shift:
         shifted = work / "knnvc_out_p.wav"
         _run(["ffmpeg", "-y", "-v", "error", "-i", str(out),
@@ -263,7 +263,7 @@ def _gpu_available() -> bool:
 # On CPU runners Seed-VC diffusion is far too slow for long takes
 # (measured ~334 s/step on GitHub's free CPU), so the fast engines lead
 # and Seed-VC becomes the last resort. On GPU, Seed-VC leads for singing.
-ENGINE_CHAIN = ["rvc", "knnvc", "seedvc", "openvoice"] if _gpu_available() else ["rvc", "knnvc", "openvoice", "seedvc"]
+ENGINE_CHAIN = ["rvc", "seedvc", "openvoice"] if _gpu_available() else ["rvc", "openvoice", "seedvc"]
 
 
 def engine_available(engine: str):

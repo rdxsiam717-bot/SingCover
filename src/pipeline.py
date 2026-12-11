@@ -89,7 +89,7 @@ def main():
     restored = restore_performance(converted, vocal_clean, work)
 
     # 6. Master: de-ess, EQ, loudness, true-peak limit
-    mastered = master(restored, work)
+    mastered = master(restored, work, preset=os.environ.get("MASTER_PRESET", "natural"))
 
     # 7. Optional natural ambience, ducked under the voice
     final = mastered
