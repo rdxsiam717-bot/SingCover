@@ -34,5 +34,24 @@
     "demo_seconds": 12.0,
     "demo_text": "",
     "demo_language": ""
+  },
+  {
+    "name": "Hriduan_HN",
+    "slug": "hriduan-hn",
+    "engine": "seedvc",
+    "created": "2026-12-11",
+    "updated": "2026-12-11",
+    "consent": "owner-confirmed",
+    "notes": "",
+    "reference_seconds": 20.0,
+    "dataset_seconds": 107.6,
+    "sessions": 1,
+    "encrypted": false,
+    "rvc_trained": false,
+    "default": false,
+    "demo": true,
+    "demo_seconds": 12.0,
+    "demo_text": "",
+    "demo_language": ""
   }
 ]
