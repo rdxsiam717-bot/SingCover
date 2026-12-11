@@ -93,6 +93,9 @@ def _seedvc(vocal: Path, reference: Path, work: Path, pitch_shift: int, quality:
     if not repo.exists():
         _run(["git", "clone", "--depth", "1", "https://github.com/Plachtaa/seed-vc.git", str(repo)])
         _run([sys.executable, "-m", "pip", "install", "-q", "-r", str(repo / "requirements.txt")])
+        # Seed-VC's pins can downgrade numpy and break librosa (numpy.rec);
+        # restore a compatible numpy after its install.
+        _run([sys.executable, "-m", "pip", "install", "-q", "numpy>=1.26,<2.3"])
     steps = "40" if quality == "premium" else "20"
     chunks, spans, total_samples = _chunks(vocal, work)
     deadline = time.time() + int(os.environ.get("SEEDVC_DEADLINE_SEC", "2700"))
@@ -175,6 +178,21 @@ def _gpu_available() -> bool:
 # (measured ~334 s/step on GitHub's free CPU), so the fast engines lead
 # and Seed-VC becomes the last resort. On GPU, Seed-VC leads for singing.
 ENGINE_CHAIN = ["rvc", "seedvc", "openvoice"] if _gpu_available() else ["rvc", "openvoice", "seedvc"]
+
+
+def engine_available(engine: str):
+    """(ok, reason) without running the engine. Used to fail fast."""
+    try:
+        if engine == "openvoice":
+            from openvoice import se_extractor  # noqa: F401
+            from openvoice.api import ToneColorConverter  # noqa: F401
+        elif engine == "seedvc":
+            import torch  # noqa: F401
+        elif engine == "rvc":
+            pass
+        return True, ""
+    except Exception as e:  # noqa: BLE001
+        return False, f"{type(e).__name__}: {e}"
 
 
 def _try_engine(engine, vocal, voice_dir, work, pitch_shift, quality):

@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from separate import separate_vocals          # noqa: E402
 from clean import clean_vocal                 # noqa: E402
-from convert import convert_voice             # noqa: E402
+from convert import convert_voice, engine_available             # noqa: E402
 from restore import restore_performance       # noqa: E402
 from master import master                     # noqa: E402
 from ambience import mix_ambience             # noqa: E402
