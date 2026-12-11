@@ -164,7 +164,7 @@ def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Pa
         out = work / f"ov_{i:03d}.wav"
         kwargs = {}
         if "tau" in sig.parameters:
-            kwargs["tau"] = 0.3
+            kwargs["tau"] = 0.2  # favour source prosody: tighter pitch/performance fidelity
         if "message" in sig.parameters:
             kwargs["message"] = "@SingCover"
         converter.convert(str(chunk), src_se, target_se, str(out), **kwargs)
