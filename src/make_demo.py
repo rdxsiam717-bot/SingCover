@@ -60,7 +60,7 @@ def main():
     guide_mp3 = work / "guide.mp3"
     asyncio.run(synth_guide(text, args.language, guide_mp3))
     guide_wav = work / "guide.wav"
-    run(["ffmpeg", "-y", "-v", "error", "-i", str(guide_mp3), "-ar", "44100", "-ac", "1", str(guide_wav)])
+    _a, _sr = __import__("librosa").load(str(guide_mp3), sr=44100, mono=True); __import__("soundfile").write(str(guide_wav), _a, 44100)
 
     prepared = prepare_voice(voice_dir, work)
     converted, engine_used, fallbacks = convert_voice(
