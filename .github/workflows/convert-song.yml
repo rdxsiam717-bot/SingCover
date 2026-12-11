@@ -112,7 +112,11 @@ jobs:
           SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/-*$//')
           if [ -f "voices/$SLUG/rvc/model.pth" ] || [ -f "voices/$SLUG/rvc/model.pth.enc" ]; then
             git clone --depth 1 https://github.com/IAHispano/Applio.git Applio
-            cd Applio && bash run-install.sh
+            curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          cd Applio && uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+          .venv/bin/python core.py prerequisites --models True --pretraineds True || .venv/bin/python core.py prerequisites --models True
+          mkdir -p rvc/models/predictors && ([ -f rvc/models/predictors/rmvpe.pt ] || curl -L -o rvc/models/predictors/rmvpe.pt https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.pt)
             echo "APPLIO_DIR=$GITHUB_WORKSPACE/Applio" >> "$GITHUB_ENV"
           else
             echo "No RVC model for this voice; Seed-VC engine will be used."
