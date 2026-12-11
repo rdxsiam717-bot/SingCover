@@ -141,6 +141,10 @@ jobs:
       - name: Run pipeline
         env:
           VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+          RVC_INDEX_RATE: ${{ inputs.rvc_index_rate }}
+          RVC_PROTECT: ${{ inputs.rvc_protect }}
+          OPENVOICE_TAU: ${{ inputs.openvoice_tau }}
+          MASTER_PRESET: ${{ inputs.master_preset }}
         run: |
           ENCRYPT_FLAG=""
           if [ "${{ inputs.output_mode }}" = "encrypted" ]; then ENCRYPT_FLAG="--encrypt-output"; fi
