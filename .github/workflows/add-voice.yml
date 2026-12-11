@@ -74,4 +74,5 @@ jobs:
           git lfs install
           git add -f voices/
           git commit -m "Add voice: ${{ inputs.voice_name }} (${{ inputs.storage_mode }})" || echo "nothing to commit"
-          git push
+          git pull --rebase origin main || true
+          git push || (git pull --rebase origin main && git push)

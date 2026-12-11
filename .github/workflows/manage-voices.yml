@@ -35,21 +35,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           lfs: true
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
-      - name: Install Applio (RVC) if this voice has a trained model
-        if: inputs.action == 'make-demo'
-        run: |
-          SLUG=$(echo "${{ inputs.voice_name }}" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '-' | sed 's/-*$//')
-          if [ -f "voices/$SLUG/rvc/model.pth" ]; then
-            git clone --depth 1 https://github.com/IAHispano/Applio.git Applio
-            PY=$(command -v python3.10 || command -v python)
-            curl -LsSf https://astral.sh/uv/install.sh | sh && export PATH="$HOME/.local/bin:$PATH" && cd Applio && uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r requirements.txt && (.venv/bin/python core.py prerequisites --models --pretraineds-hifigan || .venv/bin/python core.py prerequisites) && mkdir -p rvc/models/predictors && ([ -f rvc/models/predictors/rmvpe.pt ] || curl -L -o rvc/models/predictors/rmvpe.pt https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.pt)
-          else
-            echo "No RVC model for this voice; skipping Applio"
-          fi
-      - name: Run voice command
+      - name: Run action
         run: |
           slug() { echo "$1" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g; s/--*/-/g; s/^-//; s/-$//'; }
           case "${{ inputs.action }}" in
@@ -88,7 +74,7 @@ jobs:
               pip install -q --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
               pip install -q "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
               python src/check_similarity.py --voice "$slug_v" --candidate "voices/$slug_v/demo.mp3" || true
-              if [ -d voices/hriduan-bn-spoken ]; then python src/check_similarity.py --voice hriduan-bn-spoken --candidate "voices/$slug_v/demo.mp3" || true; else python src/check_similarity.py --voice hriduan-bn --candidate "voices/$slug_v/demo.mp3" || true; fi
+              python src/check_similarity.py --voice hriduan-bn --candidate "voices/$slug_v/demo.mp3" || true
               ;;
             set-default)
               python3 - "$(slug '${{ inputs.voice_name }}')" <<'PY'
@@ -128,4 +114,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A voices/
           git commit -m "Manage voices: ${{ inputs.action }} ${{ inputs.voice_name }}" || echo "nothing to commit"
-          git push
+          git pull --rebase origin main || true
+          git push || (git pull --rebase origin main && git push)
