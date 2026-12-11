@@ -13,7 +13,7 @@
   "rvc_trained": false,
   "default": true,
   "demo": true,
-  "demo_seconds": 12.0,
-  "demo_text": "",
-  "demo_language": ""
+  "demo_seconds": 11.0,
+  "demo_text": "Hello, I am Hriduan. This is my English voice, ready to tell your story with warmth, clarity and confidence.",
+  "demo_language": "en"
 }
