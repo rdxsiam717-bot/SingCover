@@ -133,7 +133,7 @@ def _rvc(vocal: Path, voice_dir: Path, work: Path, pitch_shift: int) -> Path:
           "--pth-path", str(model.resolve()),
           "--index-path", str(index.resolve()) if index.exists() else "",
           "--pitch", str(pitch_shift), "--f0-method", "rmvpe",
-          "--index-rate", "0.75", "--protect", "0.33", "--split-audio"],
+          "--index-rate", os.environ.get("RVC_INDEX_RATE", "0.75"), "--protect", os.environ.get("RVC_PROTECT", "0.33"), "--split-audio"],
          cwd=str(applio))
     if not out.exists():
         raise RuntimeError("Applio RVC produced no output")
