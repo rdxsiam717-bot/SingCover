@@ -40,12 +40,61 @@ async def synth_guide(text: str, language: str, out_mp3: Path):
     await comm.save(str(out_mp3))
 
 
+def _bakeoff(guide_wav, prepared, profile, work, args):
+    """Try each engine, score timbre + pitch, keep the best. Stores best_engine."""
+    from convert import convert_voice, median_f0
+    candidates = []
+    for eng in ["rvc", "knnvc", "openvoice", "seedvc"]:
+        try:
+            out, used, fb = convert_voice(guide_wav, prepared, profile, work,
+                                          engine=eng, pitch_shift=0, quality="preview")
+            cand = work / f"demo_cand_{eng}.wav"
+            import shutil as _sh
+            _sh.copy(out, cand)
+            candidates.append((eng, cand))
+            print(f"Bakeoff candidate {eng} ready", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"Bakeoff candidate {eng} failed: {e}", flush=True)
+    if not candidates:
+        raise RuntimeError("Bakeoff produced no candidates")
+    # Score: similarity vs spoken reference (or own reference) minus F0 penalty.
+    import torch
+    from openvoice.api import ToneColorConverter
+    ckpt_dir = Path("checkpoints_v2")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    converter = ToneColorConverter(str(ckpt_dir / "converter" / "config.json"), device=device)
+    converter.load_ckpt(str(ckpt_dir / "converter" / "checkpoint.pth"))
+    score_ref = Path(args.score_against) if args.score_against else prepared / "reference.wav"
+    ref_se = converter.extract_se([str(score_ref)])
+    ref_f0 = median_f0(score_ref)
+    best = None
+    for eng, cand in candidates:
+        se = converter.extract_se([str(cand)])
+        cos = float(torch.nn.functional.cosine_similarity(
+            ref_se.flatten().float(), se.flatten().float(), dim=0))
+        f0 = median_f0(cand)
+        ratio = (f0 / ref_f0) if ref_f0 and f0 else 1.0
+        penalty = abs(1.0 - ratio) * 0.5
+        score = cos - penalty
+        print(f"BAKEOFF {eng}: similarity {cos:.4f}, F0 {f0:.0f} Hz (ref {ref_f0:.0f}), score {score:.4f}", flush=True)
+        if best is None or score > best[0]:
+            best = (score, eng, cand, cos, f0)
+    score, eng, cand, cos, f0 = best
+    print(f"BAKEOFF WINNER {eng} score {score:.4f} similarity {cos:.4f}", flush=True)
+    profile["best_engine"] = eng
+    profile["demo_similarity"] = round(cos, 4)
+    profile["demo_f0_hz"] = round(f0, 1)
+    return cand, eng
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--voice", required=True, help="voice slug")
     ap.add_argument("--language", default="en", choices=["en", "hi", "bn"])
     ap.add_argument("--text", default="")
     ap.add_argument("--engine", default="auto")
+    ap.add_argument("--score-against", default="",
+                    help="spoken reference wav for bakeoff scoring")
     args = ap.parse_args()
 
     from convert import convert_voice, prepare_voice
@@ -64,9 +113,12 @@ def main():
     run(["ffmpeg", "-y", "-v", "error", "-i", str(guide_mp3), "-ar", "44100", "-ac", "1", str(guide_wav)])
 
     prepared = prepare_voice(voice_dir, work)
-    converted, engine_used, fallbacks = convert_voice(
-        guide_wav, prepared, profile, work, engine=args.engine, pitch_shift=0, quality="premium")
-    print(f"Demo converted with {engine_used} (fallbacks: {fallbacks})", flush=True)
+    if args.engine == "bakeoff":
+        converted, engine_used = _bakeoff(guide_wav, prepared, profile, work, args)
+    else:
+        converted, engine_used, fallbacks = convert_voice(
+            guide_wav, prepared, profile, work, engine=args.engine, pitch_shift=0, quality="premium")
+        print(f"Demo converted with {engine_used} (fallbacks: {fallbacks})", flush=True)
 
     demo = voice_dir / "demo.mp3"
     # Land inside 10-15 s: pad short takes with silence, trim long ones.

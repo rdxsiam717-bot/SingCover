@@ -273,13 +273,13 @@ def main():
     if not reference.exists():
         sys.exit("Voice has no reference.wav; re-run Add Voice.")
 
-    if args.engine in ("seedvc", "rvc", "openvoice"):
+    if args.engine in ("seedvc", "rvc", "openvoice", "knnvc"):
         chain = ["studio"]
         conv_engine = args.engine
     elif args.engine == "studio":
         chain = ["studio"]; conv_engine = "auto"
     elif args.engine == "auto":
-        chain = ["chatterbox", "xtts", "studio"]; conv_engine = "auto"
+        chain = ["chatterbox", "f5tts", "xtts", "studio"]; conv_engine = "auto"
     else:
         chain = [args.engine, "studio"]; conv_engine = "auto"
 
@@ -289,7 +289,9 @@ def main():
     converted = None
     for eng in chain:
         try:
-            if eng == "chatterbox":
+            if eng == "f5tts":
+                converted = _f5tts(lines, prepared_voice, work, args.quality)
+            elif eng == "chatterbox":
                 converted = narrate_chatterbox(lines, args.language, reference, work)
             elif eng == "xtts":
                 converted = narrate_xtts(lines, args.language, reference, work)

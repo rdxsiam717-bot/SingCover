@@ -230,6 +230,28 @@ def _pitch_match(converted: Path, source: Path, work: Path) -> Path:
     return out
 
 
+def _knnvc(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Path:
+    """kNN-VC: WavLM k-nearest-neighbour voice conversion.
+
+    Strong identity transfer with natural prosody; runs on CPU in
+    reasonable time for short and medium takes.
+    """
+    import torch
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    knn_vc = torch.hub.load("bshall/knn-vc", "knn_vc", trust_repo=True,
+                            pretrained=True, device=device)
+    query_seq = knn_vc.get_features(str(vocal))
+    matching_set = knn_vc.get_matching_set([str(reference)])
+    out = work / "knnvc_out.wav"
+    knn_vc.match(query_seq, matching_set, topk=4, output_path=str(out))
+    if pitch_shift:
+        shifted = work / "knnvc_out_p.wav"
+        _run(["ffmpeg", "-y", "-v", "error", "-i", str(out),
+              "-af", f"rubberband=pitch={2 ** (pitch_shift / 12):.5f}", str(shifted)])
+        out = shifted
+    return out
+
+
 def _gpu_available() -> bool:
     try:
         import torch
@@ -247,6 +269,8 @@ ENGINE_CHAIN = ["rvc", "seedvc", "openvoice"] if _gpu_available() else ["rvc", "
 def engine_available(engine: str):
     """(ok, reason) without running the engine. Used to fail fast."""
     try:
+        if engine == "knnvc":
+            import torch  # noqa: F401
         if engine == "openvoice":
             from openvoice.api import ToneColorConverter  # noqa: F401
         elif engine == "seedvc":
@@ -266,6 +290,8 @@ def _try_engine(engine, vocal, voice_dir, work, pitch_shift, quality):
     reference = voice_dir / "reference.wav"
     if not reference.exists():
         raise RuntimeError("Voice has no reference.wav; re-run Add Voice")
+    if engine == "knnvc":
+        return _knnvc(vocal, reference, work, pitch_shift)
     if engine == "seedvc":
         return _seedvc(vocal, reference, work, pitch_shift, quality)
     if engine == "openvoice":
@@ -283,10 +309,15 @@ def convert_voice(vocal: Path, voice_dir: Path, profile: dict, work: Path,
     has_rvc = (voice_dir / "rvc" / "model.pth").exists()
     if engine == "auto":
         chain = [e for e in ENGINE_CHAIN if e != "rvc" or has_rvc]
+        best = profile.get("best_engine")
+        if best in chain:
+            chain = [best] + [e for e in chain if e != best]
     else:
-        fast = [e for e in ENGINE_CHAIN if e in ("rvc", "openvoice") and e != engine and (e != "rvc" or has_rvc)]
+        fast = [e for e in ENGINE_CHAIN if e in ("rvc", "knnvc", "openvoice") and e != engine and (e != "rvc" or has_rvc)]
         chain = [engine] + fast
-        if engine == "seedvc":
+        if engine == "knnvc":
+        return _knnvc(vocal, reference, work, pitch_shift)
+    if engine == "seedvc":
             chain = ["seedvc"] + fast
     fallbacks = []
     for eng in chain:
