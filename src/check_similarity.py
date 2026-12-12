@@ -12,6 +12,15 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def voices_root() -> Path:
+    """Owner voices live in voices/; hosted tenants in tenants/<id>/voices/."""
+    import os
+    tid = os.environ.get("TENANT_ID", "").strip()
+    if os.environ.get("TENANT_MODE") == "hosted" and tid:
+        return ROOT / "tenants" / tid / "voices"
+    return ROOT / "voices"
 sys.path.insert(0, str(ROOT / "src"))
 
 
@@ -48,7 +57,7 @@ def main():
 
     work = ROOT / "work_sim"
     work.mkdir(exist_ok=True)
-    ref = ROOT / "voices" / args.voice / "reference.wav"
+    ref = voices_root() / args.voice / "reference.wav"
     ref_se = embed(converter, ref, work)
     cand_se = embed(converter, Path(args.candidate), work)
     from convert import median_f0

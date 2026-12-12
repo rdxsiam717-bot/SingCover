@@ -17,6 +17,15 @@ from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def voices_root() -> Path:
+    """Owner voices live in voices/; hosted tenants in tenants/<id>/voices/."""
+    import os
+    tid = os.environ.get("TENANT_ID", "").strip()
+    if os.environ.get("TENANT_MODE") == "hosted" and tid:
+        return ROOT / "tenants" / tid / "voices"
+    return ROOT / "voices"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
@@ -48,7 +57,7 @@ def main():
         sys.exit("Consent confirmation required: only add voices you own or may use.")
 
     slug = slugify(args.name)
-    vdir = ROOT / "voices" / slug
+    vdir = voices_root() / slug
     dataset = vdir / "dataset"
     dataset.mkdir(parents=True, exist_ok=True)
 
@@ -143,8 +152,8 @@ def main():
     }
     (vdir / "profile.json").write_text(json.dumps(profile, indent=2))
 
-    index = [json.loads(p.read_text()) for p in sorted((ROOT / "voices").glob("*/profile.json"))]
-    (ROOT / "voices" / "index.json").write_text(json.dumps(index, indent=2))
+    index = [json.loads(p.read_text()) for p in sorted((voices_root()).glob("*/profile.json"))]
+    (voices_root() / "index.json").write_text(json.dumps(index, indent=2))
     print(f"Voice saved: voices/{slug}/  dataset {profile['dataset_seconds']}s "
           f"across {sessions} session(s), reference {profile['reference_seconds']}s")
 

@@ -4,10 +4,19 @@
 song -> separate vocals -> clean -> convert voice -> restore performance
      -> master -> optional ambience -> quality gate
 """
-import argparse, json, os, shutil, subprocess, sys
+import argparse, json, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def voices_root() -> Path:
+    """Owner voices live in voices/; hosted tenants in tenants/<id>/voices/."""
+    import os
+    tid = os.environ.get("TENANT_ID", "").strip()
+    if os.environ.get("TENANT_MODE") == "hosted" and tid:
+        return ROOT / "tenants" / tid / "voices"
+    return ROOT / "voices"
 sys.path.insert(0, str(ROOT / "src"))
 
 from separate import separate_vocals          # noqa: E402
@@ -36,7 +45,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--song", required=True, help="input song (mp3/wav/flac/...)")
     ap.add_argument("--voice", required=True, help="saved voice name under voices/")
-    ap.add_argument("--engine", default="auto", choices=["auto", "seedvc", "rvc", "knnvc", "openvoice"])
+    ap.add_argument("--engine", default="auto", choices=["auto", "seedvc", "rvc", "openvoice"])
     ap.add_argument("--ambience", default="none",
                     choices=["none", "rain", "ocean", "forest", "night", "fireplace", "custom"])
     ap.add_argument("--ambience-file", default=None, help="for --ambience custom")
@@ -50,7 +59,7 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "outputs"))
     args = ap.parse_args()
 
-    voice_dir = ROOT / "voices" / slugify(args.voice)
+    voice_dir = voices_root() / slugify(args.voice)
     if not (voice_dir / "profile.json").exists():
         sys.exit(f"Voice '{args.voice}' not found. Run the Add Voice workflow first.")
     profile = json.loads((voice_dir / "profile.json").read_text())
