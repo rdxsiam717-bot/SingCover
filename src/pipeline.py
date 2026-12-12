@@ -4,7 +4,7 @@
 song -> separate vocals -> clean -> convert voice -> restore performance
      -> master -> optional ambience -> quality gate
 """
-import argparse, json, shutil, subprocess, sys
+import argparse, json, os, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
