@@ -66,7 +66,7 @@ jobs:
               slug_v="$(slug '${{ inputs.voice_name }}')"
               pip install -q edge-tts soundfile librosa
               pip install -q --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
-          pip install -q knn-vc || true
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu || pip install -q torch torchaudio
               pip install -q "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
               python -c "from openvoice.api import ToneColorConverter; print('OpenVoice import OK')"
               python - <<'PY'
@@ -74,7 +74,7 @@ jobs:
           snapshot_download("myshell-ai/OpenVoiceV2", local_dir="checkpoints_v2")
           print("OpenVoice checkpoints ready")
           PY
-              OPENVOICE_TAU=0.35 python src/make_demo.py --voice "$slug_v" --language "${{ inputs.demo_language }}" --text "${{ inputs.demo_text }}" --engine bakeoff --score-against inputs/voices/hriduan-bn-sample.wav
+              OPENVOICE_TAU=0.35 python src/make_demo.py --voice "$slug_v" --language "${{ inputs.demo_language }}" --engine bakeoff --text "${{ inputs.demo_text }}" --engine bakeoff --score-against inputs/voices/hriduan-bn-sample.wav
               python3 - <<'PY'
           import json, pathlib
           idx = [json.loads(q.read_text()) for q in sorted(pathlib.Path("voices").glob("*/profile.json"))]
@@ -86,7 +86,7 @@ jobs:
               slug_v="$(slug '${{ inputs.voice_name }}')"
               pip install -q soundfile librosa
               pip install -q --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
-          pip install -q knn-vc || true
+          pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu || pip install -q torch torchaudio
               pip install -q "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
               python src/check_similarity.py --voice "$slug_v" --candidate "voices/$slug_v/demo.mp3" || true
               if [ -d voices/hriduan-bn-spoken ]; then python src/check_similarity.py --voice hriduan-bn-spoken --candidate "voices/$slug_v/demo.mp3" || true; else python src/check_similarity.py --voice hriduan-bn --candidate "voices/$slug_v/demo.mp3" || true; fi
