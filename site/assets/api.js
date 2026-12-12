@@ -928,55 +928,7 @@ function generatePassphrase() {
   return `${pick()}-${pick()}-${pick()}-${pick()}-${num}`;
 }
 
-async function provisionStudio(tokenValue, repoName, passphrase, onStep) {
-  const step = m => { if (onStep) onStep(m); };
-  const H = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", Authorization: "Bearer " + tokenValue };
-  const call = async (path, opts = {}) => {
-    const res = await fetch(API + path, { ...opts, headers: { ...H, ...(opts.headers || {}) } });
-    if (!res.ok) { let msg = res.status + " " + res.statusText; try { const j = await res.json(); if (j.message) msg = j.message; } catch (e) {} throw new Error(msg); }
-    return res.status === 204 ? null : res.json();
-  };
-  step("Reading your GitHub account…");
-  const me = await call("/user");
-  const owner = me.login;
-  step("Creating your repository " + owner + "/" + repoName + "…");
-  try { await call("/user/repos", { method: "POST", body: JSON.stringify({ name: repoName, private: false, auto_init: false, description: "SingCover — my voice studio" }) }); }
-  catch (e) { if (!/already exists/i.test(e.message)) throw new Error("Repository creation failed: " + e.message + " — your token needs permission to create repositories (classic token with repo scope, or create an empty repository named " + repoName + " yourself and run this again)."); }
-  step("Downloading the studio bundle…");
-  const zres = await fetch("template.zip");
-  if (!zres.ok) throw new Error("Studio bundle unavailable on this site yet. Try again in a minute.");
-  const entries = await unzipEntries(await zres.arrayBuffer());
-  const files = entries.filter(e => e.name && !e.name.endsWith("/"));
-  step("Installing " + files.length + " studio files into your repository…");
-  const tree = [];
-  for (const f of files) {
-    let bin = ""; const u8 = new Uint8Array(f.data);
-    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
-    const blob = await call(`/repos/${owner}/${repoName}/git/blobs`, { method: "POST", body: JSON.stringify({ content: btoa(bin), encoding: "base64" }) });
-    tree.push({ path: f.name, mode: "100644", type: "blob", sha: blob.sha });
-  }
-  const treeObj = await call(`/repos/${owner}/${repoName}/git/trees`, { method: "POST", body: JSON.stringify({ tree }) });
-  let parents = [];
-  try { const ref = await call(`/repos/${owner}/${repoName}/git/ref/heads/main`); parents = [ref.object.sha]; } catch (e) {}
-  const commit = await call(`/repos/${owner}/${repoName}/git/commits`, { method: "POST", body: JSON.stringify({ message: "SingCover studio installed", tree: treeObj.sha, parents }) });
-  try { await call(`/repos/${owner}/${repoName}/git/refs`, { method: "POST", body: JSON.stringify({ ref: "refs/heads/main", sha: commit.sha }) }); }
-  catch (e) { await call(`/repos/${owner}/${repoName}/git/refs/heads/main`, { method: "PATCH", body: JSON.stringify({ sha: commit.sha, force: true }) }); }
-  step("Switching on Actions and your website…");
-  try { await call(`/repos/${owner}/${repoName}/actions/permissions`, { method: "PUT", body: JSON.stringify({ enabled: true, allowed_actions: "all" }) }); } catch (e) {}
-  try { await call(`/repos/${owner}/${repoName}/pages`, { method: "POST", body: JSON.stringify({ build_type: "workflow" }) }); } catch (e) {}
-  if (passphrase) {
-    step("Sealing your passphrase into your repository secret…");
-    const pk = await call(`/repos/${owner}/${repoName}/actions/secrets/public-key`);
-    const enc = await sealedBoxEncrypt(passphrase, pk.key);
-    await call(`/repos/${owner}/${repoName}/actions/secrets/VOICE_PASSPHRASE`, { method: "PUT", body: JSON.stringify({ encrypted_value: enc, key_id: pk.key_id }) });
-  }
-  step("Your studio is ready.");
-  setToken(tokenValue);
-  localStorage.setItem("svs_repo", JSON.stringify({ owner, name: repoName, branch: "main" }));
-  return { owner, name: repoName };
-}
-
-Object.assign(window, { REPO, DEMO_REPO, isOwnWorkspace, setRepoConfig, clearRepoConfig, checkWorkspace, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx, rerunRun, cancelRun, decryptOpenSSL, getSecretMeta, putSecret, deleteSecret, generatePassphrase, sealedBoxEncrypt, unzipEntries, fetchResultAudio, renderResultPlayer, voiceDemoUrl, demoPlayerHtml, computeRunProgress, getRunProgress, progressHtml, initProgressSlots, provisionStudio });
+Object.assign(window, { REPO, DEMO_REPO, isOwnWorkspace, setRepoConfig, clearRepoConfig, checkWorkspace, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx, rerunRun, cancelRun, decryptOpenSSL, getSecretMeta, putSecret, deleteSecret, generatePassphrase, sealedBoxEncrypt, unzipEntries, fetchResultAudio, renderResultPlayer, voiceDemoUrl, demoPlayerHtml, computeRunProgress, getRunProgress, progressHtml, initProgressSlots });
 
 /* ---------- Custom dropdowns ---------- */
 function initSelects() {
