@@ -20,7 +20,7 @@ from pathlib import Path
 
 def _run(cmd, cwd=None):
     print("+", " ".join(map(str, cmd)), flush=True)
-    subprocess.run([str(c) for c in cmd], check=True, cwd=cwd)
+    subprocess.run([str(c) for c in cmd], check=True, cwd=cwd, timeout=(int(os.environ.get("RUN_TIMEOUT_SEC", "0")) or None))
 
 
 def _spans(intervals, max_len: int):
