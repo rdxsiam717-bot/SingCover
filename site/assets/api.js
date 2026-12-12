@@ -1,7 +1,29 @@
 /* Song Voice Swap — GitHub API layer.
    Reads work without a token (public repo). Control actions need a
    fine-grained PAT stored only in this browser's localStorage. */
-const REPO = { owner: "rdxsiam717-bot", name: "SingCover", branch: "main" };
+const DEMO_REPO = { owner: "rdxsiam717-bot", name: "SingCover", branch: "main" };
+function _loadRepo() {
+  try {
+    const raw = localStorage.getItem("svs_repo");
+    if (raw) { const r = JSON.parse(raw); if (r.owner && r.name) return { owner: r.owner, name: r.name, branch: r.branch || "main", own: true }; }
+  } catch (e) {}
+  return { ...DEMO_REPO, own: false };
+}
+const REPO = _loadRepo();
+const isOwnWorkspace = () => !!REPO.own;
+function setRepoConfig(owner, name) {
+  localStorage.setItem("svs_repo", JSON.stringify({ owner: owner.trim(), name: name.trim(), branch: "main" }));
+  location.reload();
+}
+function clearRepoConfig() { localStorage.removeItem("svs_repo"); location.reload(); }
+async function checkWorkspace(owner, name) {
+  const base = `/repos/${owner}/${name}`;
+  const repo = await gh(base);
+  const wf = await gh(base + "/actions/workflows?per_page=50");
+  const files = (wf.workflows || []).map(w => w.path.split("/").pop());
+  const need = ["convert-song.yml", "add-voice.yml", "manage-voices.yml", "narrate.yml"];
+  return { repo, missing: need.filter(n => !files.includes(n)) };
+}
 const API = "https://api.github.com";
 const WORKFLOWS = { convert: "convert-song.yml", addVoice: "add-voice.yml", manage: "manage-voices.yml" };
 
@@ -246,7 +268,9 @@ function paintConn() {
   const pill = document.getElementById("conn-pill");
   if (!pill) return;
   const on = !!token();
-  pill.innerHTML = `<span class="dot ${on ? "on" : ""}"></span><span>${on ? "Token connected" : "Read-only"}</span>`;
+  const ws = isOwnWorkspace() ? REPO.owner + "/" + REPO.name : "Demo studio";
+  pill.innerHTML = `<span class="dot ${on ? "on" : ""}"></span><span>${on ? "Token connected" : "Read-only"} · ${ws}</span>`;
+  pill.title = isOwnWorkspace() ? "Your own workspace: " + ws : "Public demo studio. Connect your own workspace in Settings.";
 }
 
 function initDrop(zoneId, inputId, labelId) {
@@ -582,7 +606,7 @@ function ensureToken() {
         <p>Saving voices and starting conversions needs your GitHub token. It stays in this browser only.</p>
         <label class="f">Fine-grained token</label>
         <input type="password" id="tm-input" placeholder="github_pat_…">
-        <p class="hint">Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Repository: only SingCover. Permissions: Actions read/write, Contents read/write, Secrets read/write (so the studio can manage the passphrase secret for you).</p>
+        <p class="hint">Create one at GitHub → Settings → Developer settings → Fine-grained tokens. Repository: only your SingCover repository. Permissions: Actions read/write, Contents read/write, Secrets read/write (so the studio can manage the passphrase secret for you).</p>
         <div id="tm-result" style="margin-top:10px;font-size:.9rem"></div>
         <div class="row" style="margin-top:16px">
           <button class="btn" id="tm-save">Connect</button>
@@ -904,7 +928,7 @@ function generatePassphrase() {
   return `${pick()}-${pick()}-${pick()}-${pick()}-${num}`;
 }
 
-Object.assign(window, { REPO, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx, rerunRun, cancelRun, decryptOpenSSL, getSecretMeta, putSecret, deleteSecret, generatePassphrase, sealedBoxEncrypt, unzipEntries, fetchResultAudio, renderResultPlayer, voiceDemoUrl, demoPlayerHtml, computeRunProgress, getRunProgress, progressHtml, initProgressSlots });
+Object.assign(window, { REPO, DEMO_REPO, isOwnWorkspace, setRepoConfig, clearRepoConfig, checkWorkspace, WORKFLOWS, token, setToken, gh, repoPath, getVoices, getRuns, getRunArtifacts, getSecretNames, dispatch, uploadFileToRepo, downloadArtifact, toast, runPill, ago, elapsed, refreshModeAvailability, selectMode, modeValue, initModeToggle, paintConn, initDrop, initReveals, initHeroWave, encryptOpenSSL, bufferToBase64, uploadBytesToRepo, encodeWav, mergeRecordings, runRow, watchLatestRun, testConnection, ensureToken, idbSaveSession, idbLoadSession, idbClearSession, initFx, rerunRun, cancelRun, decryptOpenSSL, getSecretMeta, putSecret, deleteSecret, generatePassphrase, sealedBoxEncrypt, unzipEntries, fetchResultAudio, renderResultPlayer, voiceDemoUrl, demoPlayerHtml, computeRunProgress, getRunProgress, progressHtml, initProgressSlots });
 
 /* ---------- Custom dropdowns ---------- */
 function initSelects() {
