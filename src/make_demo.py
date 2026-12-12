@@ -106,7 +106,7 @@ def main():
                     help="spoken reference wav for bakeoff scoring")
     args = ap.parse_args()
 
-    from convert import convert_voice, prepare_voice
+    from convert import convert_voice; from voice_vault import prepare_voice
 
     voice_dir = voices_root() / args.voice
     profile = json.loads((voice_dir / "profile.json").read_text())
