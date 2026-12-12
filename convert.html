@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Convert — SingCover</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23e3aa3e'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css?v=35">
+</head>
+<body>
+<nav class="topnav">
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#141005" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Sing<em>Cover</em></a>
+  <div class="navlinks">
+    <a href="index.html">Studio</a><a href="convert.html" class="active">Convert</a><a href="narrate.html">Narrate</a><a href="voices.html">Voices</a><a href="runs.html">Runs</a><a href="settings.html">Settings</a>
+  </div>
+  <div class="conn-pill" id="conn-pill"></div>
+</nav>
+
+<header class="page-head">
+  <span class="eyebrow">Convert</span>
+  <h1>Any song. <span class="grad">Re-sung as you.</span></h1>
+  <p class="lede">Four short steps. SingCover strips the band away and hands the melody to your clone.</p>
+</header>
+
+<main class="wrap">
+  <div class="convert-grid">
+    <div class="convert-col">
+      <section class="card step-card reveal">
+        <div class="step-head"><span class="step-chip" id="chip-song">1</span><div><h2>The song</h2><p>Any track you hold rights to process.</p></div></div>
+        <div class="field">
+          <label class="f" for="song-url">Song URL</label>
+          <input type="url" id="song-url" placeholder="https://…/song.mp3">
+          <p class="hint">Direct mp3, wav or flac link. The cleanest route — nothing is committed to the public repo.</p>
+        </div>
+        <div class="or-line">or</div>
+        <div class="field">
+          <label class="f">Upload a file</label>
+          <label class="drop" id="song-drop">
+            <input type="file" id="song-file" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg">
+            <span id="song-drop-label">Drop your song here or <b>tap to choose</b></span>
+          </label>
+          <p class="hint">Uploads commit the file to this public repo. Prefer URL for private songs.</p>
+        </div>
+      </section>
+
+      <section class="card step-card reveal">
+        <div class="step-head"><span class="step-chip" id="chip-voice">2</span><div><h2>Your voice</h2><p>The clone that takes the melody.</p></div></div>
+        <div class="field">
+          <label class="f" for="voice-select">Saved voice</label>
+          <div style="display:flex;gap:8px;align-items:stretch">
+            <select id="voice-select" style="flex:1"><option value="">Loading voices…</option></select>
+            <button type="button" class="btn small" id="voice-demo-btn" disabled>▶ Demo</button>
+          </div>
+          <div id="voice-demo"></div>
+          <p class="hint" id="voice-hint"></p>
+        </div>
+      </section>
+
+      <section class="card step-card reveal">
+        <div class="step-head"><span class="step-chip done" id="chip-mode">3</span><div><h2>Delivery</h2><p>How the finished song reaches you.</p></div></div>
+        <div class="field">
+          <label class="f">Delivery mode</label>
+          <div class="mode-toggle" id="output-mode">
+            <button type="button" class="mode-opt sel" data-mode="open"><b>Open</b><span>Ready MP3 + WAV, straight from the run.</span></button>
+            <button type="button" class="mode-opt" data-mode="encrypted" data-mode-encrypted disabled><b>Encrypted</b><span>AES-256 sealed result, opened with your passphrase.</span><span class="lock"></span></button>
+          </div>
+          <p class="hint" data-mode-note></p>
+        </div>
+      </section>
+    </div>
+
+    <div class="convert-side">
+      <section class="card step-card reveal">
+        <div class="step-head"><span class="step-chip done">4</span><div><h2>Shape the result</h2><p>Fine-tune the performance.</p></div></div>
+        <div class="field">
+          <label class="f" for="ambience">Ambience under the voice</label>
+          <select id="ambience">
+            <option value="none">None — pure vocal</option>
+            <option value="rain">Rain</option><option value="ocean">Ocean</option>
+            <option value="forest">Forest</option><option value="night">Night air</option>
+            <option value="fireplace">Fireplace</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="f" for="master-preset">Mastering preset</label>
+            <select id="master-preset"><option value="natural" selected>Natural — clean and close</option><option value="broadcast">Broadcast — punchy and present</option><option value="warm">Warm — soft and rich</option><option value="bright">Bright — crisp and airy</option></select>
+            <label class="f" for="engine">Engine</label>
+            <select id="engine"><option value="auto">Auto — best engine, automatic fallback</option><option value="seedvc">Seed-VC — singing specialist</option><option value="rvc">RVC — trained voices</option><option value="openvoice">OpenVoice — cross-lingual realism</option><option value="knnvc">kNN-VC — strong identity, natural prosody</option></select>
+          </div>
+          <div class="field">
+            <label class="f" for="quality">Quality</label>
+            <select id="quality"><option value="premium">Premium</option><option value="preview">Preview (faster)</option></select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="f" for="pitch">Pitch shift</label>
+          <div class="pitch-wrap">
+            <input type="range" id="pitch" value="0" min="-12" max="12" step="1">
+            <span class="pitch-val" id="pitch-val">0</span>
+          </div>
+          <div class="pitch-scale"><span>−12 lower</span><span>original</span><span>+12 higher</span></div>
+          <p class="hint">Keep at 0 for the original pitch. Shift only when the target voice sits in a very different range.</p>
+        </div>
+      </section>
+
+      <section class="card step-card reveal">
+        <div class="step-head"><span class="step-chip">✦</span><div><h2>Your take</h2><p>Review before the studio rolls.</p></div></div>
+        <div style="margin-top:8px">
+          <div class="summary-row"><span>Song</span><b id="sum-song">Not chosen yet</b></div>
+          <div class="summary-row"><span>Voice</span><b id="sum-voice">—</b></div>
+          <div class="summary-row"><span>Delivery</span><b id="sum-mode">Open</b></div>
+          <div class="summary-row"><span>Ambience</span><b id="sum-ambience">None — pure vocal</b></div>
+          <div class="summary-row"><span>Engine</span><b id="sum-engine">Auto (best available)</b></div>
+          <div class="summary-row"><span>Quality</span><b id="sum-quality">Premium</b></div>
+          <div class="summary-row"><span>Pitch</span><b id="sum-pitch">Original</b></div>
+        </div>
+        <button class="btn block" id="go" style="margin-top:20px">Start conversion</button>
+        <p class="hint" style="text-align:center;margin-top:10px">Premium runs take roughly 20–60 minutes on free runners. Watch yours live below and on the Runs page.</p>
+      </section>
+    </div>
+  </div>
+
+  <div id="started" style="display:none;margin-top:20px" class="card step-card">
+    <div class="step-head"><span class="step-chip done">▶</span><div><h2>Conversion started</h2><p>Your run is queued. This panel follows it in real time. <span class="live-tag"><i></i>live</span></p></div></div>
+    <div id="started-run" style="margin-top:14px"></div>
+  </div>
+</main>
+
+<footer><div class="serif">SingCover</div>Only convert songs you hold rights to process, into voices you own or hold permission for.</footer>
+<nav class="bottomnav">
+  <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
+  <a href="convert.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
+  <a href="voices.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Voices</a>
+  <a href="runs.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Runs</a>
+  <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
+</nav>
+<div id="toasts"></div>
+<script src="assets/api.js?v=35"></script>
+<script>
+initReveals();
+initModeToggle("output-mode");
+initDrop("song-drop", "song-file", "song-drop-label");
+refreshModeAvailability();
+
+const $ = id => document.getElementById(id);
+function selLabel(id) { const s = $(id); return s.options[s.selectedIndex] ? s.options[s.selectedIndex].textContent : "—"; }
+function paintSummary() {
+  const url = $("song-url").value.trim(), file = $("song-file").files[0];
+  $("sum-song").textContent = file ? file.name : (url ? url.split("/").pop() || "From URL" : "Not chosen yet");
+  $("chip-song").classList.toggle("done", !!(url || file));
+  $("chip-song").textContent = (url || file) ? "✓" : "1";
+  const v = $("voice-select").value;
+  $("sum-voice").textContent = v ? selLabel("voice-select") : "—";
+  $("chip-voice").classList.toggle("done", !!v);
+  $("chip-voice").textContent = v ? "✓" : "2";
+  $("sum-mode").textContent = modeValue("output-mode") === "encrypted" ? "Encrypted" : "Open";
+  $("sum-ambience").textContent = selLabel("ambience");
+  $("sum-engine").textContent = selLabel("engine");
+  $("sum-quality").textContent = selLabel("quality");
+  const p = +$("pitch").value;
+  $("pitch-val").textContent = p > 0 ? "+" + p : String(p);
+  $("sum-pitch").textContent = p === 0 ? "Original" : (p > 0 ? "+" + p + " semitones" : p + " semitones");
+}
+["song-url", "song-file", "voice-select", "ambience", "engine", "quality", "pitch"].forEach(id => {
+  $(id).addEventListener("input", paintSummary); $(id).addEventListener("change", paintSummary);
+});
+$("output-mode").addEventListener("click", () => setTimeout(paintSummary, 0));
+
+async function loadVoices() {
+  const sel = $("voice-select");
+  const voices = await getVoices();
+  if (!voices.length) {
+    sel.innerHTML = '<option value="">No voices saved yet</option>';
+    $("voice-hint").innerHTML = 'Add your first voice on the <a href="voices.html" style="color:var(--gold2)">Voices page</a> — record it with your mic in about ninety seconds.';
+    paintSummary(); return;
+  }
+  const ordered = [...voices].sort((a, b) => (b.default ? 1 : 0) - (a.default ? 1 : 0));
+  sel.innerHTML = ordered.map(v => `<option value="${v.name}">${v.name}${v.default ? " · default" : ""}${v.encrypted ? " 🔒" : ""}${v.rvc_trained ? " · RVC" : ""}</option>`).join("");
+  const def = voices.find(v => v.default);
+  if (def) sel.value = def.name;
+  window._voicesByName = Object.fromEntries(voices.map(v => [v.name, v]));
+  updateDemoBtn();
+  sel.dispatchEvent(new Event("change", { bubbles: true }));
+  paintSummary();
+}
+function updateDemoBtn() {
+  const v = (window._voicesByName || {})[$("voice-select").value];
+  const btn = $("voice-demo-btn");
+  btn.disabled = !(v && v.demo && !v.encrypted);
+  btn.title = btn.disabled ? "No demo for this voice yet" : `Hear ${v.name} for ${Math.round(v.demo_seconds || 12)} seconds`;
+  $("voice-demo").innerHTML = "";
+}
+$("voice-demo-btn").addEventListener("click", () => {
+  const v = (window._voicesByName || {})[$("voice-select").value];
+  const box = $("voice-demo");
+  if (box.innerHTML) { box.innerHTML = ""; return; }
+  box.innerHTML = demoPlayerHtml(v);
+  const a = box.querySelector("audio"); if (a) a.play().catch(() => {});
+});
+$("voice-select").addEventListener("change", updateDemoBtn);
+loadVoices(); paintSummary();
+
+let watchTimer = null;
+async function watchLatest(sinceIso) {
+  const runs = await getRuns(10);
+  const run = runs.find(r => r.name === "Convert song" && new Date(r.created_at) >= new Date(sinceIso));
+  const box = $("started-run");
+  if (!run) { box.innerHTML = '<div class="skel"></div>'; return; }
+  const sig = run.id + "|" + run.status + "|" + (run.conclusion || "");
+  if (box.dataset.sig === sig) {
+    const meta = box.querySelector(".run-meta");
+    if (meta) meta.textContent = `${ago(run.created_at)} · ${elapsed(run)} elapsed`;
+    return;
+  }
+  box.dataset.sig = sig;
+  box.innerHTML = `<div class="run-row"><div class="run-main">
+    <div class="run-title">Convert song #${run.run_number}</div>
+    <div class="run-meta">${ago(run.created_at)} · ${elapsed(run)} elapsed</div></div>
+    ${runPill(run)}<a class="btn small ghost" href="${run.html_url}" target="_blank" rel="noopener">Open</a>
+    ${run.status === "completed" && run.conclusion === "success" ? '<a class="btn small ghost" href="runs.html">Runs page</a>' : ""}</div>
+    ${run.status !== "completed" ? `<div data-prog="${run.id}" style="margin-top:10px"></div>` : ""}
+    ${run.status === "completed" && run.conclusion === "success" ? '<div id="convert-player" style="margin-top:12px"></div>' : ""}`;
+  initProgressSlots();
+  if (run.status === "completed") {
+    clearInterval(watchTimer);
+    toast(run.conclusion === "success" ? "Conversion finished. Listen below." : "Run ended: " + run.conclusion, run.conclusion === "success" ? "ok" : "err");
+    if (run.conclusion === "success") renderResultPlayer(document.getElementById("convert-player"), run.id);
+  }
+}
+
+$("go").addEventListener("click", async () => {
+  const btn = $("go");
+  const voice = $("voice-select").value;
+  const url = $("song-url").value.trim();
+  const file = $("song-file").files[0];
+  if (!voice) return toast("Pick a voice first.", "err");
+  if (!url && !file) return toast("Add a song URL or upload a file.", "err");
+  if (!(await ensureToken())) return toast("Connect your token to start a conversion.", "err");
+  btn.disabled = true; btn.textContent = "Starting…";
+  try {
+    const inputs = {
+      voice, output_mode: modeValue("output-mode"),
+      engine: $("engine").value,
+      master_preset: $("master-preset").value,
+      ambience: $("ambience").value,
+      pitch_shift: String($("pitch").value || 0),
+      quality: $("quality").value,
+      song_path: "", song_url: ""
+    };
+    if (file) {
+      const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+      inputs.song_path = await uploadFileToRepo("inputs/songs/" + safe, file, "Upload song for conversion");
+    } else inputs.song_url = url;
+    const since = new Date(Date.now() - 5000).toISOString();
+    await dispatch(WORKFLOWS.convert, inputs);
+    $("started").style.display = "block";
+    $("started").scrollIntoView({ behavior: "smooth" });
+    toast("Conversion started.", "ok");
+    watchLatest(since);
+    watchTimer = setInterval(() => watchLatest(since), 8000);
+  } catch (e) { toast(e.message, "err"); }
+  btn.disabled = false; btn.textContent = "Start conversion";
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Runs — SingCover</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23e3aa3e'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='%23141005' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css?v=35">
+</head>
+<body>
+<nav class="topnav">
+  <a class="logo" href="index.html"><span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#141005" stroke-width="2.4" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg></span>Sing<em>Cover</em></a>
+  <div class="navlinks">
+    <a href="index.html">Studio</a><a href="convert.html">Convert</a><a href="narrate.html">Narrate</a><a href="voices.html">Voices</a><a href="runs.html" class="active">Runs</a><a href="settings.html">Settings</a>
+  </div>
+  <div class="conn-pill" id="conn-pill"></div>
+</nav>
+
+<header class="page-head">
+  <span class="eyebrow">Runs</span>
+  <h1>The studio, <span class="grad">live.</span></h1>
+  <p class="lede">Every conversion, voice build and training session — tracked in real time, with one-tap downloads.</p>
+</header>
+
+<main class="wrap">
+  <div class="runs-stats">
+    <div class="card stat-card"><div class="stat-num" id="st-live">–</div><div class="stat-lab">Live now</div></div>
+    <div class="card stat-card"><div class="stat-num" id="st-conv">–</div><div class="stat-lab">Conversions done</div></div>
+    <div class="card stat-card"><div class="stat-num" id="st-voice">–</div><div class="stat-lab">Voice builds</div></div>
+    <div class="card stat-card"><div class="stat-num" id="st-rate">–</div><div class="stat-lab">Success rate</div></div>
+  </div>
+
+  <div class="runs-toolbar">
+    <div class="seg" id="seg" role="tablist">
+      <button type="button" class="sel" data-f="all">All</button>
+      <button type="button" data-f="Convert song">Conversions</button>
+      <button type="button" data-f="Create narration">Narrations</button>
+      <button type="button" data-f="Add voice">Voice builds</button>
+      <button type="button" data-f="Train RVC model">Training</button>
+      <button type="button" data-f="studio">Studio</button>
+    </div>
+    <div class="runs-tools">
+      <select id="status-filter">
+        <option value="all">All statuses</option>
+        <option value="live">Live</option>
+        <option value="success">Succeeded</option>
+        <option value="failed">Failed</option>
+      </select>
+      <button class="btn ghost" id="refresh-btn">Refresh</button>
+    </div>
+  </div>
+  <div class="refresh-note" id="refresh-note"><span class="live-dot"></span><span id="refresh-text">Connecting to the studio…</span></div>
+
+  <div id="runs"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+
+  <div class="decrypt-grid">
+    <section class="card step-card reveal">
+      <div class="step-head"><span class="step-chip">🔓</span><div><h2>Open a sealed result</h2><p>Decrypt an encrypted delivery right here in your browser.</p></div></div>
+      <div class="field">
+        <label class="f">Sealed file (.enc)</label>
+        <label class="drop" id="enc-drop">
+          <input type="file" id="enc-file" accept=".enc">
+          <span id="enc-drop-label">Drop your <b>.enc</b> file here or tap to choose</span>
+        </label>
+      </div>
+      <div class="field">
+        <label class="f" for="enc-pass">Your passphrase</label>
+        <input type="password" id="enc-pass" placeholder="The passphrase behind your VOICE_PASSPHRASE secret" autocomplete="off">
+        <p class="hint">It never leaves this page — decryption happens locally and nothing is uploaded.</p>
+      </div>
+      <button class="btn block" id="enc-go" style="margin-top:18px">Decrypt and download</button>
+    </section>
+    <section class="card step-card reveal">
+      <div class="step-head"><span class="step-chip">✦</span><div><h2>Good to know</h2><p>How results reach you.</p></div></div>
+      <div style="margin-top:8px">
+        <div class="summary-row"><span>Open results</span><b>MP3 + WAV, play instantly</b></div>
+        <div class="summary-row"><span>Sealed results</span><b>.enc, opened above</b></div>
+        <div class="summary-row"><span>Quality report</span><b>Rides with every result</b></div>
+        <div class="summary-row"><span>Premium runtime</span><b>About 20–60 minutes</b></div>
+        <div class="summary-row"><span>Result expiry</span><b>Download within 90 days</b></div>
+      </div>
+      <p class="hint" style="margin-top:12px">Prefer your own machine? <span class="mono">python src/voice_vault.py decrypt song.mp3.enc</span> with your passphrase set.</p>
+    </section>
+  </div>
+</main>
+
+<footer><div class="serif">SingCover</div>Premium conversions typically take 20–60 minutes on free runners. The elapsed timers above are live.</footer>
+<nav class="bottomnav">
+  <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg>Studio</a>
+  <a href="convert.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>Convert</a>
+  <a href="voices.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Voices</a>
+  <a href="runs.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Runs</a>
+  <a href="settings.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
+</nav>
+<div id="toasts"></div>
+<script src="assets/api.js?v=35"></script>
+<script>
+initReveals();
+initDrop("enc-drop", "enc-file", "enc-drop-label");
+
+const ICONS = {
+  "Convert song": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-4M8 18V6M12 15V9M16 19V5M20 13v-2"/></svg>',
+  "Add voice": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3z"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>',
+  "Train RVC model": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5M4 15c3-2 5 1 8-1s5 1 8-1V5c-3 2-5-1-8 1S7 5 4 7"/></svg>',
+  "Deploy website": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>',
+  "Manage voices": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>'
+};
+const iconFor = n => ICONS[n] || ICONS["Deploy website"];
+const STUDIO = ["Deploy website", "Manage voices"];
+
+let allRuns = [], artifactCache = {}, wfFilter = "all", lastFetch = 0, pollTimer = null, tickTimer = null;
+
+function statusClass(r) {
+  if (r.status !== "completed") return "live";
+  if (r.conclusion === "success") return "ok";
+  if (r.conclusion === "cancelled") return "";
+  return "bad";
+}
+function statusWord(r) {
+  if (r.status !== "completed") return r.status.replace("_", " ");
+  return r.conclusion || "done";
+}
+function visibleRuns() {
+  const sf = document.getElementById("status-filter").value;
+  return allRuns.filter(r => {
+    if (wfFilter === "studio" && !STUDIO.includes(r.name)) return false;
+    if (wfFilter !== "all" && wfFilter !== "studio" && r.name !== wfFilter) return false;
+    if (sf === "live" && r.status === "completed") return false;
+    if (sf === "success" && !(r.status === "completed" && r.conclusion === "success")) return false;
+    if (sf === "failed" && !(r.status === "completed" && r.conclusion !== "success" && r.conclusion !== "cancelled")) return false;
+    return true;
+  });
+}
+function groupOf(r) {
+  if (r.status !== "completed") return "Live now";
+  const d = new Date(r.created_at), now = new Date();
+  return d.toDateString() === now.toDateString() ? "Today" : "Earlier";
+}
+function runCard(r) {
+  const live = r.status !== "completed";
+  const canDl = r.status === "completed" && r.conclusion === "success" && (r.name === "Convert song" || r.name === "Create narration");
+  return `<article class="run-card ${statusClass(r)}" data-run="${r.id}">
+    <div class="run-ic">${iconFor(r.name)}</div>
+    <div>
+      <div class="run-title2">${r.name} <span class="num">#${r.run_number}</span> ${runPill(r)}</div>
+      <div class="run-meta2">
+        <span>Started <b>${ago(r.created_at)}</b></span>
+        <span>${live ? "Elapsed" : "Took"} <b data-elapsed>${elapsed(r)}</b></span>
+        <span>Status <b>${statusWord(r)}</b></span>
+      </div>
+    </div>
+    <div class="run-actions">
+      ${canDl ? `<span data-art="${r.id}"><button class="btn small" disabled>Preparing…</button></span>` : ""}
+      ${live ? `<button class="btn small ghost" data-cancel="${r.id}">Cancel</button>` : `<button class="btn small ghost" data-rerun="${r.id}">Re-run</button>`}
+      <a class="btn small ghost" href="${r.html_url}" target="_blank" rel="noopener">Logs</a>
+    </div>
+    ${live ? `<div data-prog="${r.id}" style="grid-column:1/-1;margin-top:4px"></div>` : ""}
+    ${canDl ? `<div class="art-note" data-artnote="${r.id}"></div>` : ""}
+  </article>`;
+}
+let _paintSig = "";
+let _lastRate = "";
+function updateStats() {
+  document.getElementById("st-live").textContent = allRuns.filter(r => r.status !== "completed").length;
+  document.getElementById("st-conv").textContent = allRuns.filter(r => r.name === "Convert song" && r.conclusion === "success").length;
+  document.getElementById("st-voice").textContent = allRuns.filter(r => r.name === "Add voice" && r.conclusion === "success").length;
+  const done = allRuns.filter(r => r.status === "completed" && r.conclusion !== "cancelled");
+  if (done.length) _lastRate = Math.round(100 * done.filter(r => r.conclusion === "success").length / done.length) + "%";
+  document.getElementById("st-rate").textContent = _lastRate || "—";
+}
+function paint() {
+  const box = document.getElementById("runs");
+  const runs = visibleRuns();
+  const sig = runs.map(r => r.id + "|" + r.status + "|" + (r.conclusion || "")).join(";") + "#" + wfFilter;
+  if (sig === _paintSig && box.children.length) {
+    updateStats();
+    return;
+  }
+  _paintSig = sig;
+  updateStats();
+  if (!runs.length) {
+    box.innerHTML = '<div class="empty">Nothing matches yet. Start a conversion and watch it appear here, live.</div>';
+    return;
+  }
+  const groups = ["Live now", "Today", "Earlier"].map(g => [g, runs.filter(r => groupOf(r) === g)]).filter(([, rs]) => rs.length);
+  box.innerHTML = groups.map(([g, rs]) => `<section class="run-group"><h3>${g}</h3>${rs.map(runCard).join("")}</section>`).join("");
+  box.querySelectorAll("[data-cancel]").forEach(b => b.addEventListener("click", () => act("cancel", +b.dataset.cancel, b)));
+  box.querySelectorAll("[data-rerun]").forEach(b => b.addEventListener("click", () => act("rerun", +b.dataset.rerun, b)));
+  initProgressSlots();
+  fillArtifacts(runs);
+}
+async function fillArtifacts(runs) {
+  const targets = runs.filter(r => r.status === "completed" && r.conclusion === "success" && (r.name === "Convert song" || r.name === "Create narration"));
+  await Promise.all(targets.map(async r => {
+    if (!artifactCache[r.id]) { try { artifactCache[r.id] = await getRunArtifacts(r.id); } catch (e) { artifactCache[r.id] = []; } }
+    const slot = document.querySelector(`[data-art="${r.id}"]`), note = document.querySelector(`[data-artnote="${r.id}"]`);
+    if (!slot) return;
+    const arts = artifactCache[r.id];
+    if (!arts.length) { slot.innerHTML = '<span class="pill">result expired</span>'; if (note) note.textContent = "GitHub keeps results for 90 days. Re-run the conversion to recreate it."; return; }
+    slot.innerHTML = `<button class="btn small" data-listen="${r.id}">Listen</button> ` + arts.map(a => `<button class="btn small ghost" data-dl="${a.id}" data-name="${a.name}.zip">Download result</button>`).join(" ");
+    slot.querySelectorAll("[data-dl]").forEach(b => b.addEventListener("click", () => dl(+b.dataset.dl, b.dataset.name, b)));
+    slot.querySelectorAll("[data-listen]").forEach(b => b.addEventListener("click", async () => {
+      if (!(await ensureToken())) return toast("Connect your token to listen to results.", "err");
+      const card = b.closest(".run-card");
+      let panel = card.querySelector(".player-panel");
+      if (!panel) { panel = document.createElement("div"); panel.className = "player-panel"; panel.style.cssText = "grid-column:1/-1;margin-top:10px"; card.appendChild(panel); }
+      renderResultPlayer(panel, r.id);
+    }));
+    if (note) {
+      const a = arts[0], days = Math.max(0, Math.ceil((new Date(a.expires_at) - Date.now()) / 86400000));
+      note.textContent = `${a.name} · ${(a.size_in_bytes / 1048576).toFixed(1)} MB · available ${days} more day${days === 1 ? "" : "s"}`;
+    }
+  }));
+}
+async function dl(id, name, btn) {
+  if (!(await ensureToken())) return toast("Connect your token to download results.", "err");
+  btn.disabled = true; const old = btn.textContent; btn.textContent = "Downloading…";
+  try { await downloadArtifact(id, name); toast("Download started.", "ok"); }
+  catch (e) { toast(e.message, "err"); }
+  btn.disabled = false; btn.textContent = old;
+}
+async function act(kind, id, btn) {
+  if (!(await ensureToken())) return toast("Connect your token to control runs.", "err");
+  btn.disabled = true;
+  try {
+    if (kind === "cancel") { await cancelRun(id); toast("Cancellation requested.", "ok"); }
+    else { await rerunRun(id); toast("Re-run started. It will appear at the top.", "ok"); }
+    setTimeout(refresh, 2500);
+  } catch (e) { toast(e.message, "err"); btn.disabled = false; }
+}
+function paintNote() {
+  const note = document.getElementById("refresh-note"), txt = document.getElementById("refresh-text");
+  const live = allRuns.some(r => r.status !== "completed");
+  note.classList.toggle("idle", !live);
+  txt.textContent = live ? "Live — refreshing every few seconds" : `Up to date · checked ${ago(new Date(lastFetch).toISOString())}`;
+}
+async function refresh() {
+  try {
+    allRuns = await getRuns(40);
+    lastFetch = Date.now();
+    paint(); paintNote();
+  } catch (e) { toast("Runs refresh failed: " + e.message, "err"); }
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(refresh, allRuns.some(r => r.status !== "completed") ? 8000 : 30000);
+}
+document.getElementById("seg").addEventListener("click", e => {
+  const b = e.target.closest("button[data-f]"); if (!b) return;
+  document.querySelectorAll("#seg button").forEach(x => x.classList.toggle("sel", x === b));
+  wfFilter = b.dataset.f; paint();
+});
+document.getElementById("status-filter").addEventListener("change", paint);
+document.getElementById("refresh-btn").addEventListener("click", refresh);
+tickTimer = setInterval(() => {
+  if (document.hidden) return;
+  document.querySelectorAll("[data-run]").forEach(card => {
+    const r = allRuns.find(x => x.id === +card.dataset.run);
+    if (r && r.status !== "completed") { const el = card.querySelector("[data-elapsed]"); if (el) el.textContent = elapsed(r); }
+  });
+  paintNote();
+}, 1000);
+refresh();
+
+document.getElementById("enc-go").addEventListener("click", async () => {
+  const file = document.getElementById("enc-file").files[0];
+  const pass = document.getElementById("enc-pass").value;
+  if (!file) return toast("Choose your .enc file first.", "err");
+  if (!pass) return toast("Enter your passphrase.", "err");
+  const btn = document.getElementById("enc-go");
+  btn.disabled = true; btn.textContent = "Opening…";
+  try {
+    const plain = await decryptOpenSSL(await file.arrayBuffer(), pass);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([plain]));
+    a.download = file.name.replace(/\.enc$/i, "") || "song.mp3";
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast("Sealed result opened. Check your downloads.", "ok");
+  } catch (e) { toast(e.message, "err"); }
+  btn.disabled = false; btn.textContent = "Decrypt and download";
+});
+</script>
+</body>
+</html>
