@@ -3,6 +3,16 @@ name: Create narration
 on:
   workflow_dispatch:
     inputs:
+      tenant_id:
+        description: "Hosted tenant id (gateway only)"
+        required: false
+        default: ""
+        type: string
+      tenant_mode:
+        description: "hosted = tenant-isolated, encryption-only"
+        required: false
+        default: "owner"
+        type: string
       script:
         description: "Narration script (one line per sentence; optional [emotion] tags)"
         required: true
@@ -65,6 +75,8 @@ jobs:
       - name: Validate encrypted mode
         if: inputs.output_mode == 'encrypted'
         env:
+          TENANT_ID: ${{ inputs.tenant_id }}
+          TENANT_MODE: ${{ inputs.tenant_mode }}
           NARRATE_INTENSITY: ${{ inputs.intensity }}
           NARRATE_SPEED: ${{ inputs.speed }}
           MASTER_PRESET: ${{ inputs.master_preset }}
@@ -94,7 +106,6 @@ jobs:
       - name: Install narration engines (Chatterbox, XTTS, OpenVoice fallback)
         run: |
           pip install chatterbox-tts || echo "Chatterbox install failed; chain will skip it"
-          pip install f5-tts || echo "F5-TTS install failed; chain will skip it"
           pip install TTS || echo "XTTS install failed; chain will skip it"
           pip install --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
           pip install "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
@@ -116,9 +127,6 @@ jobs:
       - name: Create narration
         env:
           VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
-          NARRATE_INTENSITY: ${{ inputs.intensity }}
-          NARRATE_SPEED: ${{ inputs.speed }}
-          MASTER_PRESET: ${{ inputs.master_preset }}
         run: |
           ENCRYPT_FLAG=""
           if [ "${{ inputs.output_mode }}" = "encrypted" ]; then ENCRYPT_FLAG="--encrypt-output"; fi

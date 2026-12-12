@@ -3,6 +3,16 @@ name: Train RVC model
 on:
   workflow_dispatch:
     inputs:
+      tenant_id:
+        description: "Hosted tenant id (gateway only)"
+        required: false
+        default: ""
+        type: string
+      tenant_mode:
+        description: "hosted = tenant-isolated, encryption-only"
+        required: false
+        default: "owner"
+        type: string
       voice:
         description: "Saved voice name with a recorded dataset (see voices/index.json)"
         required: true
@@ -36,6 +46,8 @@ jobs:
           restore-keys: applio-train-${{ env.SLUG }}-
       - name: Prepare dataset
         env:
+          TENANT_ID: ${{ inputs.tenant_id }}
+          TENANT_MODE: ${{ inputs.tenant_mode }}
           VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
         run: |
           mkdir -p Applio/assets/datasets/$SLUG

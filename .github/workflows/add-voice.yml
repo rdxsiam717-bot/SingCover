@@ -3,6 +3,16 @@ name: Add voice
 on:
   workflow_dispatch:
     inputs:
+      tenant_id:
+        description: "Hosted tenant id (gateway only)"
+        required: false
+        default: ""
+        type: string
+      tenant_mode:
+        description: "hosted = tenant-isolated, encryption-only"
+        required: false
+        default: "owner"
+        type: string
       voice_name:
         description: "Name for this voice (saved permanently under this name)"
         required: true
@@ -30,6 +40,8 @@ jobs:
     steps:
       - name: Validate storage mode
         env:
+          TENANT_ID: ${{ inputs.tenant_id }}
+          TENANT_MODE: ${{ inputs.tenant_mode }}
           VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
         run: |
           if [ "${{ inputs.storage_mode }}" = "encrypted" ] && [ -z "$VOICE_PASSPHRASE" ]; then
@@ -72,7 +84,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git lfs install
-          git add -f voices/
+          git add -f voices/ tenants/ 2>/dev/null || git add -f voices/
           git commit -m "Add voice: ${{ inputs.voice_name }} (${{ inputs.storage_mode }})" || echo "nothing to commit"
           git pull --rebase origin main || true
           git push || (git pull --rebase origin main && git push)
