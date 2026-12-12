@@ -246,6 +246,9 @@ $("go").addEventListener("click", async () => {
       ambience: $("ambience").value,
       pitch_shift: String($("pitch").value || 0),
       quality: $("quality").value,
+        rvc_index_rate: $("rvc-index-rate").value,
+        rvc_protect: $("rvc-protect").value,
+        openvoice_tau: $("openvoice-tau").value,
       song_path: "", song_url: ""
     };
     if (file) {
