@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Settings — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=34">
+<link rel="stylesheet" href="assets/style.css?v=35">
 </head>
 <body>
 <nav class="topnav">
@@ -65,32 +65,14 @@
 
   <h2 class="section-title">Open vs encrypted</h2>
   <div class="card" id="workspace-card" style="margin-bottom:18px">
-      <h2>Your own studio</h2>
+      <h2>Hosted studio</h2>
       <p id="ws-state">Checking…</p>
-      <p style="margin-top:8px">Anyone can run SingCover entirely on their own GitHub account: your voices, your secret, your repository. Nothing you do here touches anyone else's account. Your token lives only in this browser, and your passphrase lives only in your own repository's secret.</p>
-      <p style="margin-top:10px"><b>No fork, no copy, no visit to anyone else's repository.</b> Paste a GitHub token and choose a passphrase — this page creates your repository, installs the studio, switches on Actions and your website, and seals your secret, all inside your own account.</p>
-      <label class="f" for="pv-token">GitHub token</label>
-      <input type="password" id="pv-token" placeholder="ghp_… or github_pat_…" autocomplete="off">
-      <p class="hint">Use a classic token with <b>repo</b> scope, or a fine-grained token allowed to create repositories. <a href="https://github.com/settings/tokens/new?scopes=repo&description=SingCover%20Studio" target="_blank" rel="noopener">Create one on GitHub</a>. It is used only in this browser, only against your account.</p>
-      <label class="f" for="pv-name">Repository name</label>
-      <input type="text" id="pv-name" value="SingCover" autocomplete="off">
-      <label class="f" for="pv-pass">Your passphrase (for encrypted mode)</label>
-      <input type="password" id="pv-pass" placeholder="Choose a strong passphrase" autocomplete="new-password">
-      <div class="row" style="margin-top:8px"><button class="btn small ghost" id="pv-gen">Generate strong passphrase</button><button class="btn small ghost" id="pv-show" style="display:none">Show once</button></div>
-      <p class="hint" id="pv-gen-note" style="display:none;margin-top:8px">Save this passphrase in your password manager now. After setup it cannot be shown again.</p>
-      <div class="row" style="margin-top:14px"><button class="btn" id="pv-create">Create my studio</button></div>
-      <p class="hint" id="pv-status" style="margin-top:10px"></p>
-      <details style="margin-top:14px"><summary class="hint" style="cursor:pointer">Already have a SingCover repository? Connect it instead</summary>
-      <label class="f" for="ws-owner">GitHub username</label>
-      <input type="text" id="ws-owner" placeholder="your-username" autocomplete="off">
-      <label class="f" for="ws-name">Repository name</label>
-      <input type="text" id="ws-name" placeholder="SingCover" autocomplete="off">
+      <p style="margin-top:8px">SingCover is the owner's exclusive studio. Visitors never receive the engine, the tools or repository access. Signed-in guests get an isolated private space: their voices are sealed with their own passphrase before upload, their results stay sealed, and nothing of theirs is visible to other guests.</p>
       <div class="row" style="margin-top:14px">
-        <button class="btn" id="ws-connect">Connect my workspace</button>
-        <button class="btn ghost" id="ws-disconnect" style="display:none">Back to demo studio</button>
+        <a class="btn" id="gh-signin" href="#" style="display:none">Sign in with GitHub</a>
+        <a class="btn ghost" id="gh-signout" href="#" style="display:none">Sign out</a>
       </div>
       <p class="hint" id="ws-note" style="margin-top:10px"></p>
-      </details>
     </div>
 
   <div class="grid c2">
@@ -139,7 +121,7 @@
   <a href="settings.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
 </nav>
 <div id="toasts"></div>
-<script src="assets/api.js?v=34"></script>
+<script src="assets/api.js?v=35"></script>
 <script>
 initReveals();
 let secretExists = false;
@@ -236,56 +218,28 @@ paintToken(); paintSecret();
   (function initWorkspace() {
     const state = document.getElementById("ws-state");
     const note = document.getElementById("ws-note");
-    const disc = document.getElementById("ws-disconnect");
+    const gateway = localStorage.getItem("svs_gateway") || "";
     const base = "https://github.com/" + REPO.owner + "/" + REPO.name;
     const sl = document.getElementById("secrets-link"); if (sl) sl.href = base + "/settings/secrets/actions";
     const rl = document.getElementById("repo-link"); if (rl) rl.href = base;
     const al = document.getElementById("actions-link"); if (al) al.href = base + "/actions";
     const gl = document.getElementById("guide-link"); if (gl) gl.href = base + "/blob/main/docs/VOICES.md";
-    if (isOwnWorkspace()) {
-      state.innerHTML = "Connected to <b>" + REPO.owner + "/" + REPO.name + "</b> — your own studio. Everything on this site now reads and writes only your repository.";
-      disc.style.display = "";
-    } else {
-      state.innerHTML = "You are viewing the public demo studio (<b>rdxsiam717-bot/SingCover</b>). Connect your own workspace below to create voices and conversions under your own account.";
+    if (!gateway) {
+      state.innerHTML = "You are in the <b>owner studio</b>. Guest sign-in activates when the hosted gateway is deployed.";
+      note.textContent = "Guests will sign in with their own GitHub account and work in a sealed private space. They receive no code, no tools and no repository access.";
+      return;
     }
-    document.getElementById("ws-connect").addEventListener("click", async () => {
-      const owner = document.getElementById("ws-owner").value.trim();
-      const name = document.getElementById("ws-name").value.trim() || "SingCover";
-      if (!owner) { note.textContent = "Enter your GitHub username first."; return; }
-      note.textContent = "Checking your repository…";
-      try {
-        const { missing } = await checkWorkspace(owner, name);
-        if (missing.length) { note.textContent = "Found the repository, but these workflows are missing: " + missing.join(", ") + ". Fork SingCover again so all workflows come with it, then enable Actions in your fork."; return; }
-        note.textContent = "Workspace verified. Connecting…";
-        setRepoConfig(owner, name);
-      } catch (e) {
-        note.textContent = "Could not verify that repository (" + e.message + "). Check the username and name, and make sure the fork exists.";
+    document.getElementById("gh-signin").href = gateway + "/auth/login";
+    document.getElementById("gh-signout").href = gateway + "/auth/logout";
+    fetch(gateway + "/api/me", { credentials: "include" }).then(r => r.json()).then(me => {
+      if (me.signedIn) {
+        state.innerHTML = "Signed in as <b>" + me.login + "</b>. Your private studio space is active; your voices and results are sealed with your passphrase.";
+        document.getElementById("gh-signout").style.display = "";
+      } else {
+        state.textContent = "Sign in with your GitHub account to use your private studio space.";
+        document.getElementById("gh-signin").style.display = "";
       }
-    });
-    disc.addEventListener("click", () => clearRepoConfig());
-    const pvPass = document.getElementById("pv-pass"), pvShow = document.getElementById("pv-show");
-    document.getElementById("pv-gen").addEventListener("click", () => {
-      pvPass.value = generatePassphrase(); pvPass.type = "password";
-      pvShow.textContent = "Show once"; pvShow.style.display = "";
-      document.getElementById("pv-gen-note").style.display = "";
-    });
-    pvShow.addEventListener("click", () => {
-      const show = pvPass.type === "password";
-      pvPass.type = show ? "text" : "password";
-      pvShow.textContent = show ? "Hide" : "Show once";
-    });
-    document.getElementById("pv-create").addEventListener("click", async (ev) => {
-      const st = document.getElementById("pv-status");
-      const tok = document.getElementById("pv-token").value.trim();
-      const name = document.getElementById("pv-name").value.trim() || "SingCover";
-      if (!tok) { st.textContent = "Paste your GitHub token first."; return; }
-      ev.target.disabled = true;
-      try {
-        const r = await provisionStudio(tok, name, pvPass.value, m => { st.textContent = m; });
-        st.textContent = "Studio created at " + r.owner + "/" + r.name + ". Reloading into your studio…";
-        setTimeout(() => location.reload(), 1200);
-      } catch (e) { st.textContent = e.message; ev.target.disabled = false; }
-    });
+    }).catch(() => { state.textContent = "Guest sign-in is temporarily unavailable."; });
   })();
 </script>
 </body>
