@@ -681,9 +681,11 @@ function initFx() {
   // Counters
   const cio = ("IntersectionObserver" in window) ? new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return; cio.unobserve(e.target);
-    const end = parseInt(e.target.textContent, 10); if (isNaN(end)) return;
+    const raw = e.target.textContent.trim();
+    const m = raw.match(/^(\D*)(\d+)(\D*)$/); if (!m) return;
+    const end = parseInt(m[2], 10), pre = m[1], suf = m[3];
     const t0 = performance.now(), dur = 900;
-    (function step(t) { const p = Math.min(1, (t - t0) / dur); e.target.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); })(t0);
+    (function step(t) { const p = Math.min(1, (t - t0) / dur); e.target.textContent = pre + Math.round(end * (1 - Math.pow(1 - p, 3))) + suf; if (p < 1) requestAnimationFrame(step); })(t0);
   }), { threshold: .5 }) : null;
   if (cio) document.querySelectorAll(".stat-num").forEach(el => cio.observe(el));
   if (!fine || reduced) return;
