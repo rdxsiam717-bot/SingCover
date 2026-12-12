@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Settings — SingCover</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c5cff'/%3E%3Cpath d='M30 65V35M45 75V25M60 65V35M75 55V45' stroke='white' stroke-width='8' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css?v=32">
+<link rel="stylesheet" href="assets/style.css?v=33">
 </head>
 <body>
 <nav class="topnav">
@@ -59,11 +59,31 @@
         <button class="btn ghost" id="secret-delete" style="display:none">Delete secret</button>
         <button class="btn small ghost" id="secret-recheck">Re-check</button>
       </div>
-      <p class="hint" style="margin-top:12px">Replacing the passphrase locks anything sealed with the old one unless you keep the old passphrase too. Deleting the secret turns encrypted mode off everywhere until a new passphrase is set. Prefer GitHub's own pages? <a href="https://github.com/rdxsiam717-bot/SingCover/settings/secrets/actions" target="_blank" rel="noopener">Open repo secrets</a>.</p>
+      <p class="hint" style="margin-top:12px">Replacing the passphrase locks anything sealed with the old one unless you keep the old passphrase too. Deleting the secret turns encrypted mode off everywhere until a new passphrase is set. Prefer GitHub's own pages? <a id="secrets-link" href="https://github.com/rdxsiam717-bot/SingCover/settings/secrets/actions" target="_blank" rel="noopener">Open repo secrets</a>.</p>
     </div>
   </div>
 
   <h2 class="section-title">Open vs encrypted</h2>
+  <div class="card" id="workspace-card" style="margin-bottom:18px">
+      <h2>Your own studio</h2>
+      <p id="ws-state">Checking…</p>
+      <p style="margin-top:8px">Anyone can run SingCover entirely on their own GitHub account: your voices, your secret, your repository. Nothing you do here touches anyone else's account. Your token lives only in this browser, and your passphrase lives only in your own repository's secret.</p>
+      <ol class="mode-facts" style="margin-top:10px">
+        <li><b>Step 1 — your copy:</b> <a href="https://github.com/rdxsiam717-bot/SingCover/fork" target="_blank" rel="noopener">Fork SingCover</a> into your account (keep the name SingCover or choose your own).</li>
+        <li><b>Step 2 — switch it on:</b> in your fork, open Actions and enable workflows; then Settings → Pages → Source: GitHub Actions.</li>
+        <li><b>Step 3 — connect below:</b> enter your GitHub username and repository name, connect your workspace, then create a token scoped to <b>only your repository</b> and set your own passphrase secret in the cards below.</li>
+      </ol>
+      <label class="f" for="ws-owner">GitHub username</label>
+      <input type="text" id="ws-owner" placeholder="your-username" autocomplete="off">
+      <label class="f" for="ws-name">Repository name</label>
+      <input type="text" id="ws-name" placeholder="SingCover" autocomplete="off">
+      <div class="row" style="margin-top:14px">
+        <button class="btn" id="ws-connect">Connect my workspace</button>
+        <button class="btn ghost" id="ws-disconnect" style="display:none">Back to demo studio</button>
+      </div>
+      <p class="hint" id="ws-note" style="margin-top:10px"></p>
+    </div>
+
   <div class="grid c2">
     <div class="card">
       <h2>Open <span class="pill gold" style="margin-left:6px">default</span></h2>
@@ -92,9 +112,9 @@
   <h2 class="section-title">Repository</h2>
   <div class="card">
     <div class="row">
-      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/SingCover" target="_blank" rel="noopener">Open repository</a>
-      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/SingCover/actions" target="_blank" rel="noopener">Actions on GitHub</a>
-      <a class="btn ghost" href="https://github.com/rdxsiam717-bot/SingCover/blob/main/docs/VOICES.md" target="_blank" rel="noopener">Voice guide</a>
+      <a class="btn ghost" id="repo-link" href="https://github.com/rdxsiam717-bot/SingCover" target="_blank" rel="noopener">Open repository</a>
+      <a class="btn ghost" id="actions-link" href="https://github.com/rdxsiam717-bot/SingCover/actions" target="_blank" rel="noopener">Actions on GitHub</a>
+      <a class="btn ghost" id="guide-link" href="https://github.com/rdxsiam717-bot/SingCover/blob/main/docs/VOICES.md" target="_blank" rel="noopener">Voice guide</a>
     </div>
     <p style="margin-top:14px">Everything this studio does also works directly in GitHub Actions — the website is a control layer, never a lock-in. Your voices, models and history live in the repo itself.</p>
   </div>
@@ -110,7 +130,7 @@
   <a href="settings.html" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 00-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 00-2-1.2L14 3h-4l-.5 2.6a7 7 0 00-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 002 1.2L10 21h4l.5-2.6a7 7 0 002-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>Settings</a>
 </nav>
 <div id="toasts"></div>
-<script src="assets/api.js?v=32"></script>
+<script src="assets/api.js?v=33"></script>
 <script>
 initReveals();
 let secretExists = false;
@@ -204,6 +224,37 @@ document.getElementById("secret-delete").addEventListener("click", e => confirmT
 }));
 document.getElementById("secret-recheck").addEventListener("click", paintSecret);
 paintToken(); paintSecret();
+  (function initWorkspace() {
+    const state = document.getElementById("ws-state");
+    const note = document.getElementById("ws-note");
+    const disc = document.getElementById("ws-disconnect");
+    const base = "https://github.com/" + REPO.owner + "/" + REPO.name;
+    const sl = document.getElementById("secrets-link"); if (sl) sl.href = base + "/settings/secrets/actions";
+    const rl = document.getElementById("repo-link"); if (rl) rl.href = base;
+    const al = document.getElementById("actions-link"); if (al) al.href = base + "/actions";
+    const gl = document.getElementById("guide-link"); if (gl) gl.href = base + "/blob/main/docs/VOICES.md";
+    if (isOwnWorkspace()) {
+      state.innerHTML = "Connected to <b>" + REPO.owner + "/" + REPO.name + "</b> — your own studio. Everything on this site now reads and writes only your repository.";
+      disc.style.display = "";
+    } else {
+      state.innerHTML = "You are viewing the public demo studio (<b>rdxsiam717-bot/SingCover</b>). Connect your own workspace below to create voices and conversions under your own account.";
+    }
+    document.getElementById("ws-connect").addEventListener("click", async () => {
+      const owner = document.getElementById("ws-owner").value.trim();
+      const name = document.getElementById("ws-name").value.trim() || "SingCover";
+      if (!owner) { note.textContent = "Enter your GitHub username first."; return; }
+      note.textContent = "Checking your repository…";
+      try {
+        const { missing } = await checkWorkspace(owner, name);
+        if (missing.length) { note.textContent = "Found the repository, but these workflows are missing: " + missing.join(", ") + ". Fork SingCover again so all workflows come with it, then enable Actions in your fork."; return; }
+        note.textContent = "Workspace verified. Connecting…";
+        setRepoConfig(owner, name);
+      } catch (e) {
+        note.textContent = "Could not verify that repository (" + e.message + "). Check the username and name, and make sure the fork exists.";
+      }
+    });
+    disc.addEventListener("click", () => clearRepoConfig());
+  })();
 </script>
 </body>
 </html>
