@@ -48,11 +48,16 @@ def _bakeoff(guide_wav, prepared, profile, work, args):
         try:
             out, used, fb = convert_voice(guide_wav, prepared, profile, work,
                                           engine=eng, pitch_shift=0, quality="preview")
-            cand = work / f"demo_cand_{eng}.wav"
+            for feng, ferr in fb:
+                print(f"Bakeoff fallback: {feng} failed: {ferr}", flush=True)
+            if used in {e for e, _ in candidates}:
+                print(f"Bakeoff candidate {eng} fell back to {used}; already covered, skipping", flush=True)
+                continue
+            cand = work / f"demo_cand_{used}.wav"
             import shutil as _sh
             _sh.copy(out, cand)
-            candidates.append((eng, cand))
-            print(f"Bakeoff candidate {eng} ready", flush=True)
+            candidates.append((used, cand))
+            print(f"Bakeoff candidate {used} (requested {eng}) ready", flush=True)
         except Exception as e:  # noqa: BLE001
             print(f"Bakeoff candidate {eng} failed: {e}", flush=True)
     if not candidates:
@@ -65,6 +70,11 @@ def _bakeoff(guide_wav, prepared, profile, work, args):
     converter = ToneColorConverter(str(ckpt_dir / "converter" / "config.json"), device=device)
     converter.load_ckpt(str(ckpt_dir / "converter" / "checkpoint.pth"))
     score_ref = Path(args.score_against) if args.score_against else prepared / "reference.wav"
+    spoken_dir = ROOT / "voices" / "hriduan-bn-spoken"
+    if not args.score_against and spoken_dir.exists():
+        from voice_vault import prepare_voice as _pv
+        score_ref = _pv(spoken_dir, work / "spoken") / "reference.wav"
+        print(f"Bakeoff scoring against spoken reference {score_ref}", flush=True)
     ref_se = converter.extract_se([str(score_ref)])
     ref_f0 = median_f0(score_ref)
     best = None
@@ -97,7 +107,8 @@ def main():
                     help="spoken reference wav for bakeoff scoring")
     args = ap.parse_args()
 
-    from convert import convert_voice, prepare_voice
+    from convert import convert_voice
+    from voice_vault import prepare_voice
 
     voice_dir = ROOT / "voices" / args.voice
     profile = json.loads((voice_dir / "profile.json").read_text())
