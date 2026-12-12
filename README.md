@@ -119,3 +119,15 @@ pip install -r requirements.txt
 python src/pipeline.py --song inputs/songs/song.mp3 --voice my-voice \
   --engine auto --ambience rain --ambience-db -30 --out outputs/
 ```
+
+
+## Run your own SingCover
+
+Anyone can use SingCover entirely under their own GitHub account — their own voices, their own `VOICE_PASSPHRASE` secret, their own repository. No access to the original author's account or repository is needed or granted.
+
+1. Fork this repository into your account.
+2. In your fork, enable Actions workflows, and set Settings → Pages → Source to **GitHub Actions**.
+3. Open the studio site, go to **Settings → Your own studio**, enter your username and repository name, and connect your workspace. The site verifies your fork carries all workflows.
+4. Create a fine-grained token scoped to **only your repository** (Actions, Contents, Secrets: Read and write) and connect it. Set your own passphrase secret in the credential centre.
+
+Your token is stored only in your browser and is sent only to GitHub's API. Your passphrase is encrypted in your browser and stored only as your repository's secret; GitHub never returns secret values. The public site without a connected workspace is a read-only demo.
