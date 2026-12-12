@@ -77,7 +77,7 @@ jobs:
           snapshot_download("myshell-ai/OpenVoiceV2", local_dir="checkpoints_v2")
           print("OpenVoice checkpoints ready")
           PY
-              OPENVOICE_TAU=0.35 RUN_TIMEOUT_SEC=900 python src/make_demo.py --voice "$slug_v" --language "${{ inputs.demo_language }}" --text "${{ inputs.demo_text }}" --engine bakeoff --score-against inputs/voices/hriduan-bn-sample.wav
+              sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && OPENVOICE_TAU=0.35 RUN_TIMEOUT_SEC=900 python src/make_demo.py --voice "$slug_v" --language "${{ inputs.demo_language }}" --text "${{ inputs.demo_text }}" --engine bakeoff --score-against inputs/voices/hriduan-bn-sample.wav
               python3 - <<'PY'
           import json, os, pathlib
           idx = [json.loads(q.read_text()) for q in sorted(pathlib.Path(os.environ.get("VROOT", "voices")).glob("*/profile.json"))]
