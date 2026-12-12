@@ -124,7 +124,7 @@ jobs:
           SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/-$//')
           if [ -f "voices/$SLUG/rvc/model.pth" ] || [ -f "voices/$SLUG/rvc/model.pth.enc" ]; then
             git clone --depth 1 https://github.com/IAHispano/Applio.git Applio
-            cd Applio && TERM=xterm bash run-install.sh
+            cd Applio && TERM=xterm bash run-install.sh && mkdir -p rvc/models/predictors rvc/models/embedders && curl -L --fail -o rvc/models/predictors/rmvpe.pt https://huggingface.co/IAHispano/Applio/resolve/main/Resources/rmvpe.pt && curl -L --fail -o rvc/models/embedders/contentvec_base.pt https://huggingface.co/IAHispano/Applio/resolve/main/Resources/contentvec_base.pt
             echo "APPLIO_DIR=$GITHUB_WORKSPACE/Applio" >> "$GITHUB_ENV"
           else
             echo "No RVC model for this voice; Seed-VC engine will be used."
