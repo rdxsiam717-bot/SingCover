@@ -52,9 +52,12 @@
     "rvc_trained": false,
     "default": true,
     "demo": true,
-    "demo_seconds": 11.0,
+    "demo_seconds": 11.2,
     "demo_text": "Hello, I am Hriduan. This is my English voice, ready to tell your story with warmth, clarity and confidence.",
-    "demo_language": "en"
+    "demo_language": "en",
+    "best_engine": "rvc",
+    "demo_similarity": 0.7654,
+    "demo_f0_hz": 219.5
   },
   {
     "name": "Hriduan_HN",
