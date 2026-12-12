@@ -256,7 +256,7 @@ def _knnvc(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Path:
     query_seq = knn_vc.get_features(str(vocal))
     matching_set = knn_vc.get_matching_set([str(reference)])
     out = work / "knnvc_out.wav"
-    knn_vc.match(query_seq, matching_set, topk=int(os.environ.get("KNN_TOPK", "4")), output_path=str(out))
+    _res = knn_vc.match(query_seq, matching_set, topk=int(os.environ.get("KNN_TOPK", "4"))); _wav = _res[0] if isinstance(_res, (tuple, list)) else _res; _ta.save(str(out), _wav[None].cpu() if _wav.dim() == 1 else _wav.cpu(), 16000)
     if pitch_shift:
         shifted = work / "knnvc_out_p.wav"
         _run(["ffmpeg", "-y", "-v", "error", "-i", str(out),
