@@ -44,11 +44,42 @@ async function gh(path, opts = {}) {
 
 const repoPath = p => `/repos/${REPO.owner}/${REPO.name}${p}`;
 
+function showVoicesLoadError(err) {
+  const show = () => {
+    if (document.getElementById("voices-load-error")) return;
+    const box = document.createElement("div");
+    box.id = "voices-load-error";
+    box.setAttribute("role", "alert");
+    box.style.cssText = "margin:16px auto;max-width:880px;padding:14px 18px;border:1px solid #b3543f;border-radius:12px;background:rgba(179,84,63,.12);display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap";
+    const msg = document.createElement("span");
+    msg.textContent = "Could not load the saved voices" + (err && err.message ? " (" + err.message + ")" : "") + ". This is usually a temporary network or GitHub rate-limit problem; your voices and demos are safe. Please try again.";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Retry";
+    btn.className = "btn btn-ghost btn-sm";
+    btn.addEventListener("click", () => location.reload());
+    box.append(msg, btn);
+    (document.querySelector("main") || document.body).prepend(box);
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, { once: true });
+  else show();
+}
+
 async function getVoices() {
-  try {
-    const f = await gh(repoPath("/contents/voices/index.json?ref=" + REPO.branch));
-    return JSON.parse(atob(f.content.replace(/\n/g, "")));
-  } catch (e) { return []; }
+  // Cache-bust + no-store so a stale cached index can never hide new voices or demos.
+  const path = () => repoPath("/contents/voices/index.json?ref=" + REPO.branch + "&t=" + Date.now());
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const f = await gh(path(), { cache: "no-store" });
+      return JSON.parse(atob(f.content.replace(/\n/g, "")));
+    } catch (e) {
+      if (attempt === 0) { await new Promise(r => setTimeout(r, 900)); continue; }
+      console.error("getVoices failed:", e);
+      showVoicesLoadError(e);
+      return [];
+    }
+  }
+  return [];
 }
 
 async function getRuns(limit = 15) {
