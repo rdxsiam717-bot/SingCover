@@ -75,7 +75,7 @@ jobs:
             cp -r Applio-src/. Applio/
             cd Applio && bash run-install.sh
           fi
-          Applio/.venv/bin/python --version && ls Applio/core.py && ls Applio/logs/
+          cd "$GITHUB_WORKSPACE"; Applio/.venv/bin/python --version && ls Applio/core.py && ls Applio/logs/
       - name: Train (CPU; checkpoints resume on re-run)
         run: |
           cd Applio
