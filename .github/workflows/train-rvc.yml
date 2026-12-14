@@ -42,7 +42,7 @@ jobs:
             Applio/.venv
             Applio/logs
             Applio/assets
-          key: applio-train-${{ env.SLUG }}-v1
+          key: applio-train-${{ env.SLUG }}-v1-${{ github.run_id }}
           restore-keys: applio-train-${{ env.SLUG }}-
       - name: Prepare dataset
         env:
@@ -70,12 +70,12 @@ jobs:
           PY
       - name: Install Applio
         run: |
-          if [ ! -d Applio/.venv ]; then
-            git clone --depth 1 https://github.com/IAHispano/Applio.git Applio-src
+          if [ ! -f Applio/core.py ] || ! Applio/.venv/bin/python --version >/dev/null 2>&1; then
+            rm -rf Applio/.venv Applio-src; git clone --depth 1 https://github.com/IAHispano/Applio.git Applio-src; mkdir -p Applio
             cp -r Applio-src/. Applio/
             cd Applio && bash run-install.sh
           fi
-          ls Applio/.venv/bin/python
+          Applio/.venv/bin/python --version && ls Applio/core.py && ls Applio/logs/
       - name: Train (CPU; checkpoints resume on re-run)
         run: |
           cd Applio
