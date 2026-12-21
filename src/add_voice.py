@@ -12,7 +12,7 @@ sessions with AES-256 (needs VOICE_PASSPHRASE). A sample that arrives
 already encrypted (.enc, e.g. sealed in the browser by the mic studio)
 is decrypted inside the runner only.
 """
-import argparse, json, os, subprocess, sys
+import argparse, hashlib, json, os, subprocess, sys
 from datetime import date, datetime
 from pathlib import Path
 
@@ -88,14 +88,29 @@ def main():
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     session = dataset / f"session-{stamp}.wav"
     clean(sample, session)
+if not args.encrypt:
+    _digest = hashlib.sha256(session.read_bytes()).hexdigest()
+    for _old in sorted(dataset.glob("session-*.wav"), key=lambda p: p.name):
+        if _old != session and hashlib.sha256(_old.read_bytes()).hexdigest() == _digest:
+            print(f"sample already in dataset as {_old.name}; not appending a duplicate")
+            session.unlink()
+            break
+    
     if tmp_dec:
         tmp_dec.unlink(missing_ok=True)
 
     # Build the reference from the whole dataset (all sessions).
+    
     import librosa, numpy as np, soundfile as sf
-    parts, total_sec = [], 0.0
-    for f in sorted(dataset.glob("session-*.wav")) + sorted(dataset.glob("session-*.wav.enc")):
-        src = decrypt_file(f) if f.suffix == ".enc" else f
+    parts, total_sec, seen_hashes = [], 0.0, set()
+    for f in sorted(dataset.glob("session-*.wav"), key=lambda p: p.name) + sorted(dataset.glob("session-*.wav.enc"), key=lambda p: p.name):
+        if f.suffix == ".wav":
+        _d = hashlib.sha256(f.read_bytes()).hexdigest()
+        if _d in seen_hashes:
+            print(f"skipping duplicate session {f.name} (identical content)")
+            continue
+        seen_hashes.add(_d)
+    src = decrypt_file(f) if f.suffix == ".enc" else f
         y, sr = librosa.load(str(src), sr=44100, mono=True)
         if f.suffix == ".enc":
             src.unlink(missing_ok=True)
@@ -105,13 +120,13 @@ def main():
     if len(full) <= win:
         ref = full
     else:
-        hop = 44100; scores = []
-        for start in range(0, len(full) - win, hop):
+        hop = 44100; scores = []; starts = sorted(set(range(0, len(full) - win + 1, hop)) | {len(full) - win})
+        for start in starts:  # fixed 1s grid incl. final window; no randomness
             seg = full[start:start + win]
             voiced = float((np.abs(seg) > 0.02).mean())
             steadiness = 1.0 / (1.0 + float(np.std(np.abs(seg))))
-            scores.append(voiced * steadiness)
-        best = int(np.argmax(scores)) * hop
+            scores.append(round(voiced * steadiness, 12))  # fixed scoring; rounding stabilises ties
+        best = starts[int(np.argmax(scores))]; print(f"reference window: start={best / 44100:.1f}s score={max(scores):.6f} (deterministic, earliest-start tie-break)")
         ref = full[best:best + win]
     sf.write(str(vdir / "reference.wav"), ref, 44100)
 
