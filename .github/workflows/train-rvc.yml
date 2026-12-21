@@ -96,10 +96,17 @@ jobs:
           if not pths:
               raise SystemExit("No exported .pth yet. Re-run Train to continue from checkpoints.")
           os.makedirs(f"voices/{slug}/rvc", exist_ok=True)
-          shutil.copy(sorted(pths)[-1], f"voices/{slug}/rvc/model.pth")
+          import re as _re
+          def _epoch(p):
+              _m = _re.search(r"_(\d+)e", os.path.basename(p))
+              return int(_m.group(1)) if _m else -1
+          _chosen = max(pths, key=lambda p: (_epoch(p), os.path.getmtime(p)))
+          print("Export candidates:", [(os.path.basename(p), _epoch(p)) for p in sorted(pths)])
+          print("Exporting latest epoch model:", _chosen)
+          shutil.copy(_chosen, f"voices/{slug}/rvc/model.pth")
           idx = glob.glob(f"Applio/logs/{slug}/*.index")
           if idx:
-              shutil.copy(sorted(idx)[-1], f"voices/{slug}/rvc/added.index")
+              shutil.copy(max(idx, key=os.path.getmtime), f"voices/{slug}/rvc/added.index")
           prof = json.load(open(f"voices/{slug}/profile.json"))
           prof["rvc_trained"] = True
           json.dump(prof, open(f"voices/{slug}/profile.json", "w"), indent=2)
