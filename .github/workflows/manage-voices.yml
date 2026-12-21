@@ -77,7 +77,15 @@ jobs:
           snapshot_download("myshell-ai/OpenVoiceV2", local_dir="checkpoints_v2")
           print("OpenVoice checkpoints ready")
           PY
-              sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && OPENVOICE_TAU=0.35 RUN_TIMEOUT_SEC=900 python src/make_demo.py --voice "$slug_v" --language "${{ inputs.demo_language }}" --text "${{ inputs.demo_text }}" --engine bakeoff --score-against inputs/voices/hriduan-bn-sample.wav
+              if [ -f "$VROOT/$slug_v/rvc/model.pth" ] || [ -f "voices/hriduan-bn/rvc/model.pth" ]; then
+              echo "Installing Applio so the bakeoff rvc candidate genuinely runs..."
+              git clone --depth 1 https://github.com/IAHispano/Applio.git Applio
+              (cd Applio && TERM=xterm bash run-install.sh && mkdir -p rvc/models/predictors rvc/models/embedders && curl -L --fail -o rvc/models/predictors/rmvpe.pt https://huggingface.co/IAHispano/Applio/resolve/main/Resources/rmvpe.pt && curl -L --fail -o rvc/models/embedders/contentvec_base.pt https://huggingface.co/IAHispano/Applio/resolve/main/Resources/contentvec_base.pt)
+              export APPLIO_DIR="$GITHUB_WORKSPACE/Applio"
+            else
+              echo "bakeoff: rvc candidate will be skipped - no trained model for this voice and none at voices/hriduan-bn/rvc/model.pth"
+            fi
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && OPENVOICE_TAU=0.35 RUN_TIMEOUT_SEC=900 python src/make_demo.py --voice "$slug_v" --language "${{ inputs.demo_language }}" --text "${{ inputs.demo_text }}" --engine bakeoff --score-against inputs/voices/hriduan-bn-sample.wav
               python3 - <<'PY'
           import json, os, pathlib
           idx = [json.loads(q.read_text()) for q in sorted(pathlib.Path(os.environ.get("VROOT", "voices")).glob("*/profile.json"))]
