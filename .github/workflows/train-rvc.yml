@@ -75,7 +75,7 @@ jobs:
             cp -r Applio-src/. Applio/
             cd Applio && TERM=xterm bash run-install.sh
           fi
-          cd "$GITHUB_WORKSPACE"; Applio/.venv/bin/python --version && ls Applio/core.py && ls Applio/logs/
+          cd "$GITHUB_WORKSPACE"; Applio/.venv/bin/python --version && ls Applio/core.py && mkdir -p Applio/rvc/models/predictors Applio/rvc/models/embedders && { [ -f Applio/rvc/models/predictors/rmvpe.pt ] || curl -L --fail -o Applio/rvc/models/predictors/rmvpe.pt https://huggingface.co/IAHispano/Applio/resolve/main/Resources/rmvpe.pt; } && { [ -f Applio/rvc/models/embedders/contentvec_base.pt ] || curl -L --fail -o Applio/rvc/models/embedders/contentvec_base.pt https://huggingface.co/IAHispano/Applio/resolve/main/Resources/contentvec_base.pt; } && ls Applio/logs/
       - name: Train (CPU; checkpoints resume on re-run)
         run: |
           cd Applio
