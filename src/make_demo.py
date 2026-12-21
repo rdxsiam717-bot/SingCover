@@ -50,13 +50,44 @@ async def synth_guide(text: str, language: str, out_mp3: Path):
 
 
 def _bakeoff(guide_wav, prepared, profile, work, args):
-    """Try each engine, score timbre + pitch, keep the best. Stores best_engine."""
+    """Try each engine, score similarity on equal footing, keep the best. Stores best_engine."""
     from convert import convert_voice, median_f0
     candidates = []
+    # RVC must genuinely run, not fall back under its label: use this
+    # voice's trained model, else Hriduan_BN's (same singer) for EN/HN
+    # demos, staged in a temp voice dir so nothing is written into the
+    # voice's own folder. Log plainly whenever RVC is skipped and why.
+    import os as _os, shutil as _shutil
+    rvc_prepared = None
+    _own_model = Path(prepared) / "rvc" / "model.pth"
+    _bn_model = ROOT / "voices" / "hriduan-bn" / "rvc" / "model.pth"
+    if _own_model.exists():
+        rvc_prepared = prepared
+        print(f"bakeoff: rvc candidate using {_own_model}", flush=True)
+    elif _bn_model.exists():
+        rvc_prepared = work / "rvc_voice"
+        (rvc_prepared / "rvc").mkdir(parents=True, exist_ok=True)
+        _shutil.copy2(Path(prepared) / "reference.wav", rvc_prepared / "reference.wav")
+        for _f in sorted(_bn_model.parent.iterdir()):
+            if _f.is_file():
+                _shutil.copy2(_f, rvc_prepared / "rvc" / _f.name)
+        print("bakeoff: rvc candidate using Hriduan_BN model (voices/hriduan-bn/rvc) for this voice", flush=True)
+    else:
+        print("bakeoff: rvc candidate skipped - no trained model for this voice and none at voices/hriduan-bn/rvc/model.pth", flush=True)
+    if rvc_prepared is not None and not (Path(_os.environ.get("APPLIO_DIR", "Applio")) / "core.py").exists():
+        print("bakeoff: rvc candidate skipped - Applio not installed (Applio/core.py missing); manage-voices make-demo should install it when a model exists", flush=True)
+        rvc_prepared = None
     for eng in ["rvc", "knnvc", "openvoice", "seedvc"]:
         try:
-            out, used, fb = convert_voice(guide_wav, prepared, profile, work,
+            if eng == "rvc" and rvc_prepared is None:
+                print("bakeoff: rvc candidate skipped (see reason above)", flush=True)
+                continue
+            _prepared = rvc_prepared if eng == "rvc" else prepared
+            out, used, fb = convert_voice(guide_wav, _prepared, profile, work,
                                           engine=eng, pitch_shift=0, quality="preview")
+            if used != eng:
+                print(f"bakeoff: {eng} candidate skipped - engine fell back to {used} (fallbacks: {fb}); not scoring a fallback under the {eng} label", flush=True)
+                continue
             cand = work / f"demo_cand_{eng}.wav"
             import shutil as _sh
             _sh.copy(out, cand)
@@ -66,7 +97,7 @@ def _bakeoff(guide_wav, prepared, profile, work, args):
             print(f"Bakeoff candidate {eng} failed: {e}", flush=True)
     if not candidates:
         raise RuntimeError("Bakeoff produced no candidates")
-    # Score: similarity vs spoken reference (or own reference) minus F0 penalty.
+    # Score: similarity vs spoken reference (or own reference) with F0 reported for information only.
     import torch
     from openvoice.api import ToneColorConverter
     ckpt_dir = Path("checkpoints_v2")
@@ -83,8 +114,8 @@ def _bakeoff(guide_wav, prepared, profile, work, args):
             ref_se.flatten().float(), se.flatten().float(), dim=0))
         f0 = median_f0(cand)
         ratio = (f0 / ref_f0) if ref_f0 and f0 else 1.0
-        penalty = abs(1.0 - ratio) * 0.5
-        score = cos - penalty
+        # F0 is reported for information only; it does not affect the score.
+        score = cos  # equal footing: spoken-reference similarity only
         print(f"BAKEOFF {eng}: similarity {cos:.4f}, F0 {f0:.0f} Hz (ref {ref_f0:.0f}), score {score:.4f}", flush=True)
         if best is None or score > best[0]:
             best = (score, eng, cand, cos, f0)
