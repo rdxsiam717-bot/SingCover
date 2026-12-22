@@ -134,7 +134,7 @@ jobs:
           path: |
             Applio/logs
             Applio/assets
-          key: rvc-${{ env.SLUG }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: applio-train-${{ env.SLUG }}-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
 
 
