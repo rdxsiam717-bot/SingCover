@@ -112,9 +112,9 @@ def main():
             seen_hashes.add(_d)
         src = decrypt_file(f) if f.suffix == ".enc" else f
         y, sr = librosa.load(str(src), sr=44100, mono=True)
-            if f.suffix == ".enc":
-                src.unlink(missing_ok=True)
-            parts.append(y); total_sec += len(y) / sr
+        if f.suffix == ".enc":
+            src.unlink(missing_ok=True)
+        parts.append(y); total_sec += len(y) / sr
     full = np.concatenate(parts) if parts else np.zeros(0)
     win = 20 * 44100
     if len(full) <= win:
