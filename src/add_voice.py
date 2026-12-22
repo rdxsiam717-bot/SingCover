@@ -88,13 +88,13 @@ def main():
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     session = dataset / f"session-{stamp}.wav"
     clean(sample, session)
-if not args.encrypt:
-    _digest = hashlib.sha256(session.read_bytes()).hexdigest()
-    for _old in sorted(dataset.glob("session-*.wav"), key=lambda p: p.name):
-        if _old != session and hashlib.sha256(_old.read_bytes()).hexdigest() == _digest:
-            print(f"sample already in dataset as {_old.name}; not appending a duplicate")
-            session.unlink()
-            break
+        if not args.encrypt:
+            _digest = hashlib.sha256(session.read_bytes()).hexdigest()
+            for _old in sorted(dataset.glob("session-*.wav"), key=lambda p: p.name):
+                if _old != session and hashlib.sha256(_old.read_bytes()).hexdigest() == _digest:
+                    print(f"sample already in dataset as {_old.name}; not appending a duplicate")
+                    session.unlink()
+                    break
     
     if tmp_dec:
         tmp_dec.unlink(missing_ok=True)
