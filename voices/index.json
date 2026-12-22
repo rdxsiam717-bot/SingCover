@@ -55,9 +55,12 @@
     "rvc_trained": false,
     "default": true,
     "demo": true,
-    "demo_seconds": 12.0,
-    "demo_text": "",
-    "demo_language": ""
+    "demo_seconds": 11.0,
+    "demo_text": "Welcome to SingCover. Every song you love can now be sung in a voice that feels personal, warm and truly your own.",
+    "demo_language": "en",
+    "best_engine": "openvoice",
+    "demo_similarity": 0.2695,
+    "demo_f0_hz": 110.2
   },
   {
     "name": "Hriduan_HN",
