@@ -110,7 +110,7 @@ def main():
                 print(f"skipping duplicate session {f.name} (identical content)")
                 continue
             seen_hashes.add(_d)
-    src = decrypt_file(f) if f.suffix == ".enc" else f
+        src = decrypt_file(f) if f.suffix == ".enc" else f
         y, sr = librosa.load(str(src), sr=44100, mono=True)
             if f.suffix == ".enc":
                 src.unlink(missing_ok=True)
