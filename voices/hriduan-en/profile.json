@@ -11,7 +11,7 @@
   "sessions": 1,
   "encrypted": false,
   "rvc_trained": false,
-  "default": false,
+  "default": true,
   "demo": true,
   "demo_seconds": 11.0,
   "demo_text": "Welcome to SingCover. Every song you love can now be sung in a voice that feels personal, warm and truly your own.",
