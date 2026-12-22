@@ -61,27 +61,5 @@
     "best_engine": "openvoice",
     "demo_similarity": 0.7625,
     "demo_f0_hz": 213.8
-  },
-  {
-    "name": "Hriduan_HN",
-    "slug": "hriduan-hn",
-    "engine": "seedvc",
-    "created": "2026-12-22",
-    "updated": "2026-12-22",
-    "consent": "owner-confirmed",
-    "notes": "",
-    "reference_seconds": 20.0,
-    "dataset_seconds": 107.6,
-    "sessions": 1,
-    "encrypted": false,
-    "rvc_trained": false,
-    "default": false,
-    "demo": true,
-    "demo_seconds": 14.2,
-    "demo_text": "\u0938\u093f\u0902\u0917\u0915\u0935\u0930 \u092e\u0947\u0902 \u0906\u092a\u0915\u093e \u0938\u094d\u0935\u093e\u0917\u0924 \u0939\u0948\u0964 \u0905\u092c \u0906\u092a\u0915\u093e \u0939\u0930 \u092a\u0938\u0902\u0926\u0940\u0926\u093e \u0917\u093e\u0928\u093e \u090f\u0915 \u0910\u0938\u0940 \u0906\u0935\u093e\u091c\u093c \u092e\u0947\u0902 \u0917\u093e\u092f\u093e \u091c\u093e \u0938\u0915\u0924\u093e \u0939\u0948 \u091c\u094b \u0906\u092a\u0915\u0940 \u0905\u092a\u0928\u0940 \u0932\u0917\u0947\u0964",
-    "demo_language": "hi",
-    "best_engine": "openvoice",
-    "demo_similarity": 0.2678,
-    "demo_f0_hz": 109.5
   }
 ]
