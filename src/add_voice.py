@@ -105,16 +105,16 @@ def main():
     parts, total_sec, seen_hashes = [], 0.0, set()
     for f in sorted(dataset.glob("session-*.wav"), key=lambda p: p.name) + sorted(dataset.glob("session-*.wav.enc"), key=lambda p: p.name):
         if f.suffix == ".wav":
-        _d = hashlib.sha256(f.read_bytes()).hexdigest()
-        if _d in seen_hashes:
-            print(f"skipping duplicate session {f.name} (identical content)")
-            continue
-        seen_hashes.add(_d)
+            _d = hashlib.sha256(f.read_bytes()).hexdigest()
+            if _d in seen_hashes:
+                print(f"skipping duplicate session {f.name} (identical content)")
+                continue
+            seen_hashes.add(_d)
     src = decrypt_file(f) if f.suffix == ".enc" else f
         y, sr = librosa.load(str(src), sr=44100, mono=True)
-        if f.suffix == ".enc":
-            src.unlink(missing_ok=True)
-        parts.append(y); total_sec += len(y) / sr
+            if f.suffix == ".enc":
+                src.unlink(missing_ok=True)
+            parts.append(y); total_sec += len(y) / sr
     full = np.concatenate(parts) if parts else np.zeros(0)
     win = 20 * 44100
     if len(full) <= win:
