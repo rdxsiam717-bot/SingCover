@@ -36,7 +36,7 @@ jobs:
           SLUG=$(echo "${{ inputs.voice }}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/-*$//')
           echo "SLUG=$SLUG" >> "$GITHUB_ENV"
       - name: Cache Applio + training checkpoints (resume across runs)
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             Applio/.venv
@@ -127,3 +127,19 @@ jobs:
           git commit -m "Train RVC model: ${{ inputs.voice }}" || echo "Nothing to commit"
           git pull --rebase origin main || true
           git push || (git pull --rebase origin main && git push)
+      - name: Save training checkpoints (even on timeout cap)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            Applio/logs
+            Applio/assets
+          key: rvc-${{ env.SLUG }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+
+
+
+
+
+
+
