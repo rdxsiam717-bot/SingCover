@@ -216,7 +216,7 @@ def _pitch_match(converted: Path, source: Path, work: Path) -> Path:
     """
     import math
     src_f0 = median_f0(source)
-    conv_f0 = median_f0(converted)
+    conv_f0 = raw_conv_f0 = median_f0(converted)
     if not src_f0 or not conv_f0:
         return converted
     while conv_f0 > src_f0 * 1.8:
@@ -224,9 +224,9 @@ def _pitch_match(converted: Path, source: Path, work: Path) -> Path:
     while conv_f0 < src_f0 / 1.8:
         conv_f0 *= 2.0
     semis = 12 * math.log2(src_f0 / conv_f0)
-    semis = max(-12.0, min(12.0, semis))
-    print(f"Pitch match: source {src_f0:.0f} Hz, converted {conv_f0:.0f} Hz, shift {semis:+.1f} semitones", flush=True)
-    if abs(semis) < 0.5:
+    semis = max(-12.0, min(12.0, semis)); floor_semis = 12 * math.log2(150.0 / raw_conv_f0); semis = max(semis, floor_semis) if raw_conv_f0 * (2 ** (semis / 12)) < 150.0 else semis; final_f0 = raw_conv_f0 * (2 ** (semis / 12))  # 150 Hz speech floor: never pitch-collapse (round 3 Hindi hit ~106 Hz)
+    print(f"Pitch match: source F0 {src_f0:.1f} Hz, converted F0 {raw_conv_f0:.1f} Hz (register-normalised {conv_f0:.1f} Hz), shift applied {semis:+.2f} semitones, final F0 {final_f0:.1f} Hz (floor 150 Hz)", flush=True)
+    if abs(semis) < 0.5 and raw_conv_f0 >= 150.0:
         return converted
     out = work / "converted_pitchmatched.wav"
     _run(["ffmpeg", "-y", "-v", "error", "-i", str(converted),
