@@ -71,7 +71,7 @@ jobs:
               pip install -q "torch<2.10" edge-tts soundfile librosa
               pip install -q --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
               pip install -q "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
-              python -c "from openvoice.api import ToneColorConverter; print('OpenVoice import OK')"
+              sed -i 's/@torch.jit.script/@(lambda f: f)/g' ~/.local/lib/python*/site-packages/openvoice/commons.py && python -c "from openvoice.api import ToneColorConverter; print('OpenVoice import OK')"
               python - <<'PY'
           from huggingface_hub import snapshot_download
           snapshot_download("myshell-ai/OpenVoiceV2", local_dir="checkpoints_v2")
@@ -98,7 +98,7 @@ jobs:
               pip install -q "torch<2.10" soundfile librosa huggingface-hub
               pip install -q --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
               pip install -q "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
-              python -c "from huggingface_hub import snapshot_download; snapshot_download('myshell-ai/OpenVoiceV2', local_dir='checkpoints_v2'); print('OpenVoice checkpoints ready')"; status=0; python src/check_similarity.py --voice "$slug_v" --candidate "voices/$slug_v/demo.mp3" || status=$?
+              sed -i 's/@torch.jit.script/@(lambda f: f)/g' ~/.local/lib/python*/site-packages/openvoice/commons.py && python -c "from huggingface_hub import snapshot_download; snapshot_download('myshell-ai/OpenVoiceV2', local_dir='checkpoints_v2'); print('OpenVoice checkpoints ready')"; status=0; python src/check_similarity.py --voice "$slug_v" --candidate "voices/$slug_v/demo.mp3" || status=$?
               ref_voice=hriduan-bn; if [ -f voices/hriduan-bn-spoken/profile.json ]; then ref_voice=hriduan-bn-spoken; fi; python src/check_similarity.py --voice "$ref_voice" --candidate "voices/$slug_v/demo.mp3" || status=$?; exit $status
               ;;
             set-default)
