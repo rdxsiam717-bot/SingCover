@@ -21,7 +21,7 @@ jobs:
           for path in ('voices/hriduan-bn/profile.json', 'voices/index.json'):
               with open(path, encoding='utf-8') as f:
                   data = json.load(f)
-              voices = data.get('voices', [data])
+              voices = data if isinstance(data, list) else [data]
               for voice in voices:
                   if voice.get('name') == 'Hriduan_BN':
                       voice['demo_similarity'] = 0.7048
