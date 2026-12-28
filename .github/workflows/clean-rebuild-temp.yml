@@ -62,41 +62,54 @@ jobs:
           orig=rebuild_index(); print('ORIGINAL',json.dumps(orig,ensure_ascii=False),flush=True)
           assert [p['name'] for p in orig]==['Hriduan_BN','Hriduan_EN','Hriduan_HN']
           snap=Path('/tmp/snap'); shutil.rmtree(snap,ignore_errors=True); shutil.copytree('voices',snap/'voices')
-          run(['ffmpeg','-y','-v','error','-i','inputs/voices/Du_Hate_Mutho_Vore.mp3','-ar','44100','-ac','2','/tmp/mix.wav'])
-          from separate import separate_vocals
-          Path('/tmp/sep').mkdir(parents=True,exist_ok=True); vocal=separate_vocals(Path('/tmp/mix.wav'),Path('/tmp/sep'),quality='premium')
-          print('ISOLATED',vocal,flush=True)
-          shutil.copy(vocal,'inputs/voices/hriduan-isolated-vocal.wav')
-          import librosa, numpy as np, soundfile as sf
-          y,sr=librosa.load(vocal,sr=22050,mono=True)
-          m,_=librosa.load('/tmp/mix.wav',sr=22050,mono=True)
-          n=min(len(y),len(m)); y,m=y[:n],m[:n]
-          W=int(6*sr); hop=int(2*sr); cands=[]
-          for s in range(0,n-W,hop):
-              seg=y[s:s+W]; mix=m[s:s+W]
-              rms=float(np.sqrt(np.mean(seg**2)+1e-12))
-              a=float(np.dot(mix,seg)/(np.dot(seg,seg)+1e-12)); res=mix-a*seg
-              ratio=float(np.sqrt(np.mean(res**2)+1e-12)/rms)
-              f0=librosa.yin(seg,fmin=70,fmax=400,sr=sr,frame_length=2048)
-              med=float(np.median(f0)); iqr=float(np.percentile(np.log2(f0),75)-np.percentile(np.log2(f0),25))
-              score=2*math.log(rms+1e-9)-1.5*ratio-2.0*iqr-0.8*max(0,math.log2(med/180))-0.3*max(0,math.log2(120/med))
-              cands.append(dict(start=round(s/sr,2),end=round((s+W)/sr,2),score=round(score,4),rms=round(rms,5),residual_ratio=round(ratio,4),median_f0=round(med,1),pitch_iqr_log2=round(iqr,4)))
-          thr=float(np.percentile([c['rms'] for c in cands],40))
-          pool=[c for c in cands if c['rms']>=thr and 90<=c['median_f0']<=320]
-          chosen=[]
-          for c in sorted(pool,key=lambda x:-x['score']):
-              if any(not(c['end']<=o['start'] or c['start']>=o['end']) for o in chosen): continue
-              chosen.append(c)
-              if len(chosen)>=12: break
-          chosen=sorted(chosen,key=lambda x:x['start']); assert len(chosen)>=10,chosen
-          parts=[]
-          for c in chosen:
-              seg=y[int(c['start']*sr):int(c['end']*sr)].copy()
-              fade=int(0.05*sr); seg[:fade]*=np.linspace(0,1,fade); seg[-fade:]*=np.linspace(1,0,fade)
-              parts.append(seg); parts.append(np.zeros(int(0.15*sr),dtype=np.float32))
-          ref=np.concatenate(parts); ref=ref/(np.max(np.abs(ref))+1e-9)*0.89
-          sf.write('inputs/voices/hriduan-clean-reference.wav',ref,sr)
-          print('SEGMENTS',json.dumps(chosen),flush=True); print('CLEAN_REF_SECONDS',len(ref)/sr,flush=True)
+          import soundfile as sf
+          if Path('inputs/voices/hriduan-clean-reference.wav').exists() and Path('inputs/voices/clean-rebuild-segments.json').exists():
+              chosen=json.loads(Path('inputs/voices/clean-rebuild-segments.json').read_text())
+              clean_seconds=round(sf.info('inputs/voices/hriduan-clean-reference.wav').duration,2)
+              print('CACHED_CLEAN_REFERENCE',chosen,clean_seconds,flush=True)
+          else:
+              run(['ffmpeg','-y','-v','error','-i','inputs/voices/Du_Hate_Mutho_Vore.mp3','-ar','44100','-ac','2','/tmp/mix.wav'])
+              from separate import separate_vocals
+              Path('/tmp/sep').mkdir(parents=True,exist_ok=True); vocal=separate_vocals(Path('/tmp/mix.wav'),Path('/tmp/sep'),quality='premium')
+              print('ISOLATED',vocal,flush=True)
+              shutil.copy(vocal,'inputs/voices/hriduan-isolated-vocal.wav')
+              import librosa, numpy as np
+              y,sr=librosa.load(vocal,sr=22050,mono=True)
+              m,_=librosa.load('/tmp/mix.wav',sr=22050,mono=True)
+              n=min(len(y),len(m)); y,m=y[:n],m[:n]
+              W=int(6*sr); hop=int(2*sr); cands=[]
+              for s in range(0,n-W,hop):
+                  seg=y[s:s+W]; mix=m[s:s+W]
+                  rms=float(np.sqrt(np.mean(seg**2)+1e-12))
+                  a=float(np.dot(mix,seg)/(np.dot(seg,seg)+1e-12)); res=mix-a*seg
+                  ratio=float(np.sqrt(np.mean(res**2)+1e-12)/rms)
+                  f0=librosa.yin(seg,fmin=70,fmax=400,sr=sr,frame_length=2048)
+                  med=float(np.median(f0)); iqr=float(np.percentile(np.log2(f0),75)-np.percentile(np.log2(f0),25))
+                  score=2*math.log(rms+1e-9)-1.5*ratio-2.0*iqr-0.8*max(0,math.log2(med/180))-0.3*max(0,math.log2(120/med))
+                  cands.append(dict(start=round(s/sr,2),end=round((s+W)/sr,2),score=round(score,4),rms=round(rms,5),residual_ratio=round(ratio,4),median_f0=round(med,1),pitch_iqr_log2=round(iqr,4)))
+              thr=float(np.percentile([c['rms'] for c in cands],40))
+              pool=[c for c in cands if c['rms']>=thr and 90<=c['median_f0']<=320]
+              chosen=[]
+              for c in sorted(pool,key=lambda x:-x['score']):
+                  if any(not(c['end']<=o['start'] or c['start']>=o['end']) for o in chosen): continue
+                  chosen.append(c)
+                  if len(chosen)>=12: break
+              chosen=sorted(chosen,key=lambda x:x['start']); assert len(chosen)>=10,chosen
+              parts=[]
+              for c in chosen:
+                  seg=y[int(c['start']*sr):int(c['end']*sr)].copy()
+                  fade=int(0.05*sr); seg[:fade]*=np.linspace(0,1,fade); seg[-fade:]*=np.linspace(1,0,fade)
+                  parts.append(seg); parts.append(np.zeros(int(0.15*sr),dtype=np.float32))
+              ref=np.concatenate(parts); ref=ref/(np.max(np.abs(ref))+1e-9)*0.89
+              sf.write('inputs/voices/hriduan-clean-reference.wav',ref,sr)
+              clean_seconds=round(len(ref)/sr,2)
+              Path('inputs/voices/clean-rebuild-segments.json').write_text(json.dumps(chosen,indent=2)+'\n')
+              print('SEGMENTS',json.dumps(chosen),flush=True); print('CLEAN_REF_SECONDS',clean_seconds,flush=True)
+              run(['git','config','user.name','github-actions[bot]'])
+              run(['git','config','user.email','41898282+github-actions[bot]@users.noreply.github.com'])
+              run(['git','add','-f','inputs/voices/hriduan-isolated-vocal.wav','inputs/voices/hriduan-clean-reference.wav','inputs/voices/clean-rebuild-segments.json'])
+              run(['git','commit','-m','Save clean reference from premium separation'])
+              run(['git','push'])
           def remove(name):
               shutil.rmtree(f'voices/{slug(name)}',ignore_errors=True); rebuild_index(); print('REMOVED',name,flush=True)
           def add(name,sample):
@@ -104,9 +117,9 @@ jobs:
               assert Path(f'voices/{slug(name)}/profile.json').exists(),name
               rebuild_index()
           def sim(name):
-              out=run([sys.executable,'src/check_similarity.py','--voice','hriduan-bn-spoken','--candidate',f'voices/{slug(name)}/demo.mp3'])
-              vals=[float(x) for x in re.findall(r'similarity[^0-9]*([0-9]*\.[0-9]+)',out,re.I)]
-              if not vals: vals=[float(x) for x in re.findall(r'\b0\.[0-9]+\b',out)]
+              p=subprocess.run([sys.executable,'src/check_similarity.py','--voice','hriduan-bn-spoken','--candidate',f'voices/{slug(name)}/demo.mp3'],text=True,capture_output=True)
+              out=p.stdout+p.stderr; print(out,flush=True)
+              vals=[float(x) for x in re.findall(r'SIMILARITY[^0-9]*([0-9]*\.[0-9]+)',out)]
               assert vals,out
               return vals[-1]
           if 'Hriduan_BN_spoken' in profiles(): remove('Hriduan_BN_spoken')
@@ -132,7 +145,7 @@ jobs:
               rebuild_index()
           rebuilt={v:sim(v) for v in voices}; print('REBUILT',rebuilt,flush=True)
           by=profiles()
-          report={'segments':chosen,'clean_reference_seconds':round(len(ref)/sr,2),'convert_engine':engine,'original':orig,'voices':{}}
+          report={'segments':chosen,'clean_reference_seconds':clean_seconds,'convert_engine':engine,'original':orig,'voices':{}}
           for v in voices:
               prof=by[v]; keep=rebuilt[v]>baseline[v]
               report['voices'][v]={'baseline_spoken_similarity':baseline[v],'rebuilt_spoken_similarity':rebuilt[v],'kept':keep,'rebuilt_demo_seconds':prof.get('demo_seconds'),'rebuilt_engine':prof.get('demo_engine') or prof.get('best_engine'),'rebuilt_profile':prof}
