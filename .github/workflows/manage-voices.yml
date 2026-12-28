@@ -31,7 +31,7 @@ on:
         description: "Demo sentences (make-demo; blank uses the default)"
         required: false
         type: string
-openvoice_tau:
+      openvoice_tau:
         description: "OpenVoice tau (make-demo)"
         required: false
         default: "0.35"
