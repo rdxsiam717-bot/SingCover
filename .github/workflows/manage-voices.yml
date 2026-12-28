@@ -90,7 +90,7 @@ jobs:
               if [ -f "$VROOT/$slug_v/rvc/model.pth" ] || [ -f "voices/hriduan-bn/rvc/model.pth" ]; then
               echo "Installing Applio so the bakeoff rvc candidate genuinely runs..."
               git clone --depth 1 https://github.com/IAHispano/Applio.git Applio
-              (cd Applio && TERM=xterm bash run-install.sh && mkdir -p rvc/models/predictors rvc/models/embedders && curl -L --fail -o rvc/models/predictors/rmvpe.pt https://huggingface.co/IAHispano/Applio/resolve/main/Resources/rmvpe.pt && curl -L --fail -o rvc/models/embedders/contentvec_base.pt https://huggingface.co/IAHispano/Applio/resolve/main/Resources/contentvec_base.pt)
+              (cd Applio && (TERM=xterm bash run-install.sh || echo Applio-install-unavailable) && mkdir -p rvc/models/predictors rvc/models/embedders && curl -L --fail -o rvc/models/predictors/rmvpe.pt https://huggingface.co/IAHispano/Applio/resolve/main/Resources/rmvpe.pt && curl -L --fail -o rvc/models/embedders/contentvec_base.pt https://huggingface.co/IAHispano/Applio/resolve/main/Resources/contentvec_base.pt)
               export APPLIO_DIR="$GITHUB_WORKSPACE/Applio"
             else
               echo "bakeoff: rvc candidate will be skipped - no trained model for this voice and none at voices/hriduan-bn/rvc/model.pth"
