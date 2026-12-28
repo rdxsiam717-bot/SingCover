@@ -12,30 +12,32 @@ jobs:
     timeout-minutes: 350
     env:
       VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
-      OPENVOICE_DIR: ${{ github.workspace }}/OpenVoice
+      OPENVOICE_DIR: ${{ github.workspace }}/checkpoints_v2
+      RUN_TIMEOUT_SEC: '900'
     steps:
       - uses: actions/checkout@v4
-      - name: Install ffmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        with:
+          lfs: true
+          fetch-depth: 0
+      - name: System deps
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libsndfile1
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.10'
           cache: pip
-      - name: Install deps
-        run: |
-          python -m pip install -q --upgrade pip
-          pip install -q -r requirements.txt
-          pip install -q "numpy<2" "librosa>=0.10" soundfile scipy
+          cache-dependency-path: requirements.txt
+      - name: Install Python dependencies
+        run: pip install -q -r requirements.txt
       - name: Install OpenVoice
         run: |
-          git clone -q --depth 1 https://github.com/myshell-ai/OpenVoice.git
-          pip install -q -e OpenVoice --no-deps
-          pip install -q melo-tts inflect unidecode eng_to_ipa pypinyin cn2an jieba langid g2p_en ko_pron mecab-python3 num2words cutlet fugashi pyopenjtalk indic-transliteration nltk "transformers==4.36.2" cached_path whisper-timestamped
-          python -c "import nltk; nltk.download('averaged_perceptron_tagger_eng', quiet=True)"
-          curl -sL -o /tmp/ov.zip https://myshell-public-repo-hosting.s3.amazonaws.com/openvoice/checkpoints_v2_0417.zip
-          unzip -q /tmp/ov.zip -d OpenVoice
-      - name: Install Silero
-        run: pip install -q silero-tts
+          pip install --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"
+          pip install "faster-whisper>=1.0" "whisper-timestamped==1.14.2" "wavmark==0.0.3" inflect eng_to_ipa unidecode pypinyin cn2an jieba langid
+          python -c "from openvoice import se_extractor; from openvoice.api import ToneColorConverter; print('OpenVoice import OK')"
+          python -c "import torch; torch.hub.load('snakers4/silero-vad', 'silero_vad', trust_repo=True); print('Silero VAD OK')"
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("myshell-ai/OpenVoiceV2", local_dir="checkpoints_v2")
+          PY
       - name: Rebuild
         run: |
           python - <<'PY'
@@ -45,23 +47,21 @@ jobs:
           def run(cmd):
               print('RUN',' '.join(cmd),flush=True)
               p=subprocess.run(cmd,text=True,capture_output=True)
-              print(p.stdout[-8000:]); print(p.stderr[-8000:],file=sys.stderr)
+              print(p.stdout[-12000:]); print(p.stderr[-12000:],file=sys.stderr)
               if p.returncode: raise SystemExit(f'failed {cmd} rc={p.returncode}')
               return p.stdout+p.stderr
-          def load_index():
-              d=json.loads(Path('voices/index.json').read_text())
-              return d, (d['voices'] if isinstance(d,dict) else d)
-          def save_index(d,vs):
-              if isinstance(d,dict): d['voices']=vs
-              else: d=vs
-              Path('voices/index.json').write_text(json.dumps(d,indent=2,ensure_ascii=False)+'\n')
           def slug(n): return n.lower().replace('_','-')
-          d0,orig=load_index(); orig=json.loads(json.dumps(orig))
-          print('ORIGINAL',json.dumps(orig,ensure_ascii=False),flush=True)
-          names=[v['name'] for v in orig]
-          assert names==['Hriduan_BN','Hriduan_EN','Hriduan_HN'], names
+          def rebuild_index():
+              profs=[]
+              for d in sorted(Path('voices').iterdir()):
+                  f=d/'profile.json'
+                  if d.is_dir() and f.exists(): profs.append(json.loads(f.read_text()))
+              Path('voices/index.json').write_text(json.dumps(profs,indent=2,ensure_ascii=False)+'\n')
+              return profs
+          def profiles(): return {p['name']:p for p in rebuild_index()}
+          orig=rebuild_index(); print('ORIGINAL',json.dumps(orig,ensure_ascii=False),flush=True)
+          assert [p['name'] for p in orig]==['Hriduan_BN','Hriduan_EN','Hriduan_HN']
           snap=Path('/tmp/snap'); shutil.rmtree(snap,ignore_errors=True); shutil.copytree('voices',snap/'voices')
-          # 2 separation premium BS-RoFormer ensemble via pipeline separate
           run(['ffmpeg','-y','-v','error','-i','inputs/voices/Du_Hate_Mutho_Vore.mp3','-ar','44100','-ac','2','/tmp/mix.wav'])
           from separate import separate_vocals
           vocal=separate_vocals('/tmp/mix.wav','/tmp/sep',quality='premium')
@@ -88,8 +88,7 @@ jobs:
               if any(not(c['end']<=o['start'] or c['start']>=o['end']) for o in chosen): continue
               chosen.append(c)
               if len(chosen)>=12: break
-          chosen=sorted(chosen,key=lambda x:x['start'])
-          assert len(chosen)>=10, chosen
+          chosen=sorted(chosen,key=lambda x:x['start']); assert len(chosen)>=10,chosen
           parts=[]
           for c in chosen:
               seg=y[int(c['start']*sr):int(c['end']*sr)].copy()
@@ -97,64 +96,55 @@ jobs:
               parts.append(seg); parts.append(np.zeros(int(0.15*sr),dtype=np.float32))
           ref=np.concatenate(parts); ref=ref/(np.max(np.abs(ref))+1e-9)*0.89
           sf.write('inputs/voices/hriduan-clean-reference.wav',ref,sr)
-          print('SEGMENTS',json.dumps(chosen),flush=True)
-          print('CLEAN_REF_SECONDS',len(ref)/sr,flush=True)
-          def add(name,sample):
-              run([sys.executable,'src/add_voice.py','--name',name,'--sample',sample,'--consent','yes','--visibility','open'])
+          print('SEGMENTS',json.dumps(chosen),flush=True); print('CLEAN_REF_SECONDS',len(ref)/sr,flush=True)
           def remove(name):
-              run([sys.executable,'src/manage_voices.py','--action','remove','--voice',name])
+              shutil.rmtree(f'voices/{slug(name)}',ignore_errors=True); rebuild_index(); print('REMOVED',name,flush=True)
+          def add(name,sample):
+              run([sys.executable,'src/add_voice.py','--name',name,'--sample',sample,'--consent','yes'])
+              assert Path(f'voices/{slug(name)}/profile.json').exists(),name
+              rebuild_index()
           def sim(name):
-              out=run([sys.executable,'src/check_similarity.py','--voice',name,'--against','hriduan-bn-spoken'])
+              out=run([sys.executable,'src/check_similarity.py','--voice','hriduan-bn-spoken','--candidate',f'voices/{slug(name)}/demo.mp3'])
               vals=[float(x) for x in re.findall(r'similarity[^0-9]*([0-9]*\.[0-9]+)',out,re.I)]
               if not vals: vals=[float(x) for x in re.findall(r'\b0\.[0-9]+\b',out)]
               assert vals,out
               return vals[-1]
-          # 3 spoken + baselines
-          _,vs=load_index()
-          if any(v['name']=='Hriduan_BN_spoken' for v in vs): remove('Hriduan_BN_spoken')
+          if 'Hriduan_BN_spoken' in profiles(): remove('Hriduan_BN_spoken')
           add('Hriduan_BN_spoken','inputs/voices/hriduan-bn-sample.wav')
           voices=['Hriduan_BN','Hriduan_EN','Hriduan_HN']
           baseline={v:sim(v) for v in voices}; print('BASELINE',baseline,flush=True)
-          # 4 rebuild BN, convert guides, rebuild EN/HN
           remove('Hriduan_BN'); add('Hriduan_BN','inputs/voices/hriduan-clean-reference.wav')
           engine='rvc' if glob.glob('voices/hriduan-bn/rvc/model.pth*') else 'openvoice'
           print('CONVERT_ENGINE',engine,flush=True)
+          assert engine=='openvoice','RVC model present but Applio not installed in one-off'
           for guide,outname in [('guide-en-pack.wav','hriduan-en-sample-clean.wav'),('guide-hi-pack.wav','hriduan-hn-sample-clean.wav')]:
-              outdir=f"outputs-{outname}"; shutil.rmtree(outdir,ignore_errors=True)
+              outdir=f'outputs-{outname}'; shutil.rmtree(outdir,ignore_errors=True)
               run([sys.executable,'src/pipeline.py','--song',f'inputs/voices/{guide}','--voice','Hriduan_BN','--engine',engine,'--ambience','none','--pitch-shift','0','--quality','premium','--separation','auto','--out',outdir+'/'])
-              wavs=sorted(glob.glob(outdir+'/**/*.wav',recursive=True),key=lambda p:os.path.getmtime(p))
+              wavs=sorted(glob.glob(outdir+'/*.wav'),key=lambda p:os.path.getmtime(p))
               print('CONVERT_OUTPUTS',wavs,flush=True); assert wavs
               shutil.copy(wavs[-1],f'inputs/voices/{outname}'); shutil.rmtree(outdir,ignore_errors=True)
           remove('Hriduan_EN'); add('Hriduan_EN','inputs/voices/hriduan-en-sample-clean.wav')
           remove('Hriduan_HN'); add('Hriduan_HN','inputs/voices/hriduan-hn-sample-clean.wav')
-          run([sys.executable,'src/manage_voices.py','--action','set-default','--voice','Hriduan_EN'])
-          scripts={'Hriduan_EN':'Welcome to SingCover. Every song you love can now be sung in a voice that feels personal, warm and truly your own.','Hriduan_HN':'सिंगकवर में आपका स्वागत है। अब आपका हर पसंदीदा गाना एक ऐसी आवाज़ में गाया जा सकता है जो आपकी अपनी लगे।','Hriduan_BN':'সিংকভারে স্বাগতম। এখন আপনার প্রিয় প্রতিটি গান গাওয়া যাবে এমন এক কণ্ঠে, যা শোনাবে একান্তই আপনার নিজের মতো।'}
+          scripts={'Hriduan_EN':('en','Welcome to SingCover. Every song you love can now be sung in a voice that feels personal, warm and truly your own.'),'Hriduan_HN':('hi','सिंगकवर में आपका स्वागत है। अब आपका हर पसंदीदा गाना एक ऐसी आवाज़ में गाया जा सकता है जो आपकी अपनी लगे।'),'Hriduan_BN':('bn','সিংকভারে স্বাগতম। এখন আপনার প্রিয় প্রতিটি গান গাওয়া যাবে এমন এক কণ্ঠে, যা শোনাবে একান্তই আপনার নিজের মতো।')}
           for v in voices:
-              run([sys.executable,'src/manage_voices.py','--action','make-demo','--voice',v,'--demo-text',scripts[v],'--score-against','hriduan-bn-sample'])
+              lang,text=scripts[v]
+              run([sys.executable,'src/make_demo.py','--voice',slug(v),'--language',lang,'--text',text,'--engine','bakeoff','--score-against','inputs/voices/hriduan-bn-sample.wav'])
+              rebuild_index()
           rebuilt={v:sim(v) for v in voices}; print('REBUILT',rebuilt,flush=True)
-          _,vs=load_index(); by={v['name']:v for v in vs}
+          by=profiles()
           report={'segments':chosen,'clean_reference_seconds':round(len(ref)/sr,2),'convert_engine':engine,'original':orig,'voices':{}}
           for v in voices:
-              prof=by[v]; demo=f"voices/{slug(v)}/demo.wav"
-              dur=round(sf.info(demo).duration,2) if os.path.exists(demo) else prof.get('demo_seconds')
-              keep=rebuilt[v]>baseline[v]
-              report['voices'][v]={'baseline_spoken_similarity':baseline[v],'rebuilt_spoken_similarity':rebuilt[v],'kept':keep,'rebuilt_demo_seconds':dur,'rebuilt_engine':prof.get('demo_engine') or prof.get('best_engine'),'rebuilt_profile':prof}
+              prof=by[v]; keep=rebuilt[v]>baseline[v]
+              report['voices'][v]={'baseline_spoken_similarity':baseline[v],'rebuilt_spoken_similarity':rebuilt[v],'kept':keep,'rebuilt_demo_seconds':prof.get('demo_seconds'),'rebuilt_engine':prof.get('demo_engine') or prof.get('best_engine'),'rebuilt_profile':prof}
               if not keep:
                   shutil.rmtree(f'voices/{slug(v)}',ignore_errors=True)
                   shutil.copytree(snap/'voices'/slug(v),f'voices/{slug(v)}')
-          # remove spoken, restore index entries for non-kept, force order/default
-          if any(v['name']=='Hriduan_BN_spoken' for v in vs):
-              try: remove('Hriduan_BN_spoken')
-              except SystemExit: pass
-          shutil.rmtree('voices/hriduan-bn-spoken',ignore_errors=True)
-          d,vs=load_index(); by={v['name']:v for v in vs}; origby={v['name']:v for v in orig}
-          final=[]
-          for v in ['Hriduan_BN','Hriduan_EN','Hriduan_HN']:
-              e=by[v] if report['voices'][v]['kept'] else json.loads(json.dumps(origby[v]))
-              e['default']=(v=='Hriduan_EN'); final.append(e)
-              report['voices'][v]['final_engine']=e.get('demo_engine') or e.get('best_engine')
-              report['voices'][v]['final_demo_seconds']=e.get('demo_seconds')
-          save_index(d,final)
+          remove('Hriduan_BN_spoken')
+          for v in voices:
+              f=Path(f'voices/{slug(v)}/profile.json'); p=json.loads(f.read_text()); p['default']=(v=='Hriduan_EN'); f.write_text(json.dumps(p,indent=2,ensure_ascii=False)+'\n')
+              report['voices'][v]['final_engine']=p.get('demo_engine') or p.get('best_engine')
+              report['voices'][v]['final_demo_seconds']=p.get('demo_seconds')
+          final=rebuild_index(); assert [p['name'] for p in final]==voices,final
           Path('inputs/voices/clean-rebuild-report.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
           print('REPORT',json.dumps(report,ensure_ascii=False),flush=True)
           Path('.github/workflows/clean-rebuild-temp.yml').unlink(missing_ok=True)
@@ -163,7 +153,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A voices inputs/voices .github/workflows/clean-rebuild-temp.yml
+          git add -A -f voices inputs/voices .github/workflows/clean-rebuild-temp.yml
           git status --short
           git commit -m "Clean-reference voice rebuild bakeoff" || echo "nothing to commit"
-          git push
+          git push || (git pull --rebase origin main && git push)
