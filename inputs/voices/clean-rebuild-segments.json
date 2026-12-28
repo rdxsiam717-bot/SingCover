@@ -1,0 +1,110 @@
+[
+  {
+    "start": 14.0,
+    "end": 20.0,
+    "score": -7.0828,
+    "rms": 0.03927,
+    "residual_ratio": 0.0024,
+    "median_f0": 187.7,
+    "pitch_iqr_log2": 0.2781
+  },
+  {
+    "start": 24.0,
+    "end": 30.0,
+    "score": -7.0754,
+    "rms": 0.04041,
+    "residual_ratio": 0.0028,
+    "median_f0": 183.8,
+    "pitch_iqr_log2": 0.3149
+  },
+  {
+    "start": 32.0,
+    "end": 38.0,
+    "score": -7.2901,
+    "rms": 0.03976,
+    "residual_ratio": 0.0035,
+    "median_f0": 173.9,
+    "pitch_iqr_log2": 0.4176
+  },
+  {
+    "start": 38.0,
+    "end": 44.0,
+    "score": -6.8973,
+    "rms": 0.04378,
+    "residual_ratio": 0.0024,
+    "median_f0": 196.8,
+    "pitch_iqr_log2": 0.2669
+  },
+  {
+    "start": 44.0,
+    "end": 50.0,
+    "score": -6.9364,
+    "rms": 0.04802,
+    "residual_ratio": 0.0018,
+    "median_f0": 220.5,
+    "pitch_iqr_log2": 0.3136
+  },
+  {
+    "start": 54.0,
+    "end": 60.0,
+    "score": -6.9559,
+    "rms": 0.04236,
+    "residual_ratio": 0.0017,
+    "median_f0": 215.0,
+    "pitch_iqr_log2": 0.2127
+  },
+  {
+    "start": 84.0,
+    "end": 90.0,
+    "score": -7.2372,
+    "rms": 0.03567,
+    "residual_ratio": 0.0026,
+    "median_f0": 192.3,
+    "pitch_iqr_log2": 0.2453
+  },
+  {
+    "start": 98.0,
+    "end": 104.0,
+    "score": -6.8606,
+    "rms": 0.04243,
+    "residual_ratio": 0.0021,
+    "median_f0": 197.8,
+    "pitch_iqr_log2": 0.2143
+  },
+  {
+    "start": 104.0,
+    "end": 110.0,
+    "score": -7.0768,
+    "rms": 0.04455,
+    "residual_ratio": 0.0018,
+    "median_f0": 208.6,
+    "pitch_iqr_log2": 0.3409
+  },
+  {
+    "start": 128.0,
+    "end": 134.0,
+    "score": -7.1947,
+    "rms": 0.03307,
+    "residual_ratio": 0.0045,
+    "median_f0": 159.1,
+    "pitch_iqr_log2": 0.1847
+  },
+  {
+    "start": 144.0,
+    "end": 150.0,
+    "score": -7.0566,
+    "rms": 0.03887,
+    "residual_ratio": 0.0026,
+    "median_f0": 180.8,
+    "pitch_iqr_log2": 0.2762
+  },
+  {
+    "start": 176.0,
+    "end": 182.0,
+    "score": -7.1917,
+    "rms": 0.03729,
+    "residual_ratio": 0.0026,
+    "median_f0": 185.1,
+    "pitch_iqr_log2": 0.2885
+  }
+]
