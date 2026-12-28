@@ -9,6 +9,7 @@ the reference recording.
 import argparse
 import asyncio
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -45,7 +46,7 @@ def run(cmd):
 
 async def synth_guide(text: str, language: str, out_mp3: Path):
     import edge_tts
-    comm = edge_tts.Communicate(text, GUIDE_VOICES[language], rate="-22%")
+    comm = edge_tts.Communicate(text, GUIDE_VOICES[language], rate=os.environ.get("GUIDE_RATE", "-22%"))
     await comm.save(str(out_mp3))
 
 
