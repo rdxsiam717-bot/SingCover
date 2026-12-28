@@ -2,8 +2,8 @@
   "name": "Hriduan_EN",
   "slug": "hriduan-en",
   "engine": "seedvc",
-  "created": "2026-12-22",
-  "updated": "2026-12-22",
+  "created": "2026-12-28",
+  "updated": "2026-12-28",
   "consent": "owner-confirmed",
   "notes": "",
   "reference_seconds": 20.0,
@@ -17,6 +17,6 @@
   "demo_text": "Welcome to SingCover. Every song you love can now be sung in a voice that feels personal, warm and truly your own.",
   "demo_language": "en",
   "best_engine": "openvoice",
-  "demo_similarity": 0.7625,
-  "demo_f0_hz": 213.8
+  "demo_similarity": 0.7021,
+  "demo_f0_hz": 244.4
 }
