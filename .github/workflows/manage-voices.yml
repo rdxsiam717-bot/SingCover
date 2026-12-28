@@ -31,6 +31,16 @@ on:
         description: "Demo sentences (make-demo; blank uses the default)"
         required: false
         type: string
+openvoice_tau:
+        description: "OpenVoice tau (make-demo)"
+        required: false
+        default: "0.35"
+        type: string
+      guide_rate:
+        description: "Guide TTS rate (make-demo)"
+        required: false
+        default: "-22%"
+        type: string
       new_name:
         description: "New name (rename only)"
         required: false
@@ -85,7 +95,7 @@ jobs:
             else
               echo "bakeoff: rvc candidate will be skipped - no trained model for this voice and none at voices/hriduan-bn/rvc/model.pth"
             fi
-            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && OPENVOICE_TAU=0.35 RUN_TIMEOUT_SEC=900 python src/make_demo.py --voice "$slug_v" --language "${{ inputs.demo_language }}" --text "${{ inputs.demo_text }}" --engine bakeoff --score-against inputs/voices/hriduan-bn-sample.wav
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg && OPENVOICE_TAU=${{ inputs.openvoice_tau }} GUIDE_RATE=${{ inputs.guide_rate }} RUN_TIMEOUT_SEC=900 python src/make_demo.py --voice "$slug_v" --language "${{ inputs.demo_language }}" --text "${{ inputs.demo_text }}" --engine bakeoff --score-against inputs/voices/hriduan-bn-sample.wav
               python3 - <<'PY'
           import json, os, pathlib
           idx = [json.loads(q.read_text()) for q in sorted(pathlib.Path(os.environ.get("VROOT", "voices")).glob("*/profile.json"))]
