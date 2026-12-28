@@ -119,7 +119,7 @@ jobs:
           def sim(name):
               p=subprocess.run([sys.executable,'src/check_similarity.py','--voice','hriduan-bn-spoken','--candidate',f'voices/{slug(name)}/demo.mp3'],text=True,capture_output=True)
               out=p.stdout+p.stderr; print(out,flush=True)
-              vals=[float(x) for x in re.findall(r'SIMILARITY[^0-9]*([0-9]*\.[0-9]+)',out)]
+              vals=[float(x) for x in re.findall(r'demo\.mp3: ([0-9]*\.[0-9]+)',out)]
               assert vals,out
               return vals[-1]
           if 'Hriduan_BN_spoken' in profiles(): remove('Hriduan_BN_spoken')
