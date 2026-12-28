@@ -1,0 +1,169 @@
+name: Clean rebuild temp
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: singcover-voices
+  cancel-in-progress: false
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      VOICE_PASSPHRASE: ${{ secrets.VOICE_PASSPHRASE }}
+      OPENVOICE_DIR: ${{ github.workspace }}/OpenVoice
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install deps
+        run: |
+          python -m pip install -q --upgrade pip
+          pip install -q -r requirements.txt
+          pip install -q "numpy<2" "librosa>=0.10" soundfile scipy
+      - name: Install OpenVoice
+        run: |
+          git clone -q --depth 1 https://github.com/myshell-ai/OpenVoice.git
+          pip install -q -e OpenVoice --no-deps
+          pip install -q melo-tts inflect unidecode eng_to_ipa pypinyin cn2an jieba langid g2p_en ko_pron mecab-python3 num2words cutlet fugashi pyopenjtalk indic-transliteration nltk "transformers==4.36.2" cached_path whisper-timestamped
+          python -c "import nltk; nltk.download('averaged_perceptron_tagger_eng', quiet=True)"
+          curl -sL -o /tmp/ov.zip https://myshell-public-repo-hosting.s3.amazonaws.com/openvoice/checkpoints_v2_0417.zip
+          unzip -q /tmp/ov.zip -d OpenVoice
+      - name: Install Silero
+        run: pip install -q silero-tts
+      - name: Rebuild
+        run: |
+          python - <<'PY'
+          import subprocess, sys, os, json, re, shutil, math, glob
+          from pathlib import Path
+          sys.path.insert(0,'src')
+          def run(cmd):
+              print('RUN',' '.join(cmd),flush=True)
+              p=subprocess.run(cmd,text=True,capture_output=True)
+              print(p.stdout[-8000:]); print(p.stderr[-8000:],file=sys.stderr)
+              if p.returncode: raise SystemExit(f'failed {cmd} rc={p.returncode}')
+              return p.stdout+p.stderr
+          def load_index():
+              d=json.loads(Path('voices/index.json').read_text())
+              return d, (d['voices'] if isinstance(d,dict) else d)
+          def save_index(d,vs):
+              if isinstance(d,dict): d['voices']=vs
+              else: d=vs
+              Path('voices/index.json').write_text(json.dumps(d,indent=2,ensure_ascii=False)+'\n')
+          def slug(n): return n.lower().replace('_','-')
+          d0,orig=load_index(); orig=json.loads(json.dumps(orig))
+          print('ORIGINAL',json.dumps(orig,ensure_ascii=False),flush=True)
+          names=[v['name'] for v in orig]
+          assert names==['Hriduan_BN','Hriduan_EN','Hriduan_HN'], names
+          snap=Path('/tmp/snap'); shutil.rmtree(snap,ignore_errors=True); shutil.copytree('voices',snap/'voices')
+          # 2 separation premium BS-RoFormer ensemble via pipeline separate
+          run(['ffmpeg','-y','-v','error','-i','inputs/voices/Du_Hate_Mutho_Vore.mp3','-ar','44100','-ac','2','/tmp/mix.wav'])
+          from separate import separate_vocals
+          vocal=separate_vocals('/tmp/mix.wav','/tmp/sep',quality='premium')
+          print('ISOLATED',vocal,flush=True)
+          shutil.copy(vocal,'inputs/voices/hriduan-isolated-vocal.wav')
+          import librosa, numpy as np, soundfile as sf
+          y,sr=librosa.load(vocal,sr=22050,mono=True)
+          m,_=librosa.load('/tmp/mix.wav',sr=22050,mono=True)
+          n=min(len(y),len(m)); y,m=y[:n],m[:n]
+          W=int(6*sr); hop=int(2*sr); cands=[]
+          for s in range(0,n-W,hop):
+              seg=y[s:s+W]; mix=m[s:s+W]
+              rms=float(np.sqrt(np.mean(seg**2)+1e-12))
+              a=float(np.dot(mix,seg)/(np.dot(seg,seg)+1e-12)); res=mix-a*seg
+              ratio=float(np.sqrt(np.mean(res**2)+1e-12)/rms)
+              f0=librosa.yin(seg,fmin=70,fmax=400,sr=sr,frame_length=2048)
+              med=float(np.median(f0)); iqr=float(np.percentile(np.log2(f0),75)-np.percentile(np.log2(f0),25))
+              score=2*math.log(rms+1e-9)-1.5*ratio-2.0*iqr-0.8*max(0,math.log2(med/180))-0.3*max(0,math.log2(120/med))
+              cands.append(dict(start=round(s/sr,2),end=round((s+W)/sr,2),score=round(score,4),rms=round(rms,5),residual_ratio=round(ratio,4),median_f0=round(med,1),pitch_iqr_log2=round(iqr,4)))
+          thr=float(np.percentile([c['rms'] for c in cands],40))
+          pool=[c for c in cands if c['rms']>=thr and 90<=c['median_f0']<=320]
+          chosen=[]
+          for c in sorted(pool,key=lambda x:-x['score']):
+              if any(not(c['end']<=o['start'] or c['start']>=o['end']) for o in chosen): continue
+              chosen.append(c)
+              if len(chosen)>=12: break
+          chosen=sorted(chosen,key=lambda x:x['start'])
+          assert len(chosen)>=10, chosen
+          parts=[]
+          for c in chosen:
+              seg=y[int(c['start']*sr):int(c['end']*sr)].copy()
+              fade=int(0.05*sr); seg[:fade]*=np.linspace(0,1,fade); seg[-fade:]*=np.linspace(1,0,fade)
+              parts.append(seg); parts.append(np.zeros(int(0.15*sr),dtype=np.float32))
+          ref=np.concatenate(parts); ref=ref/(np.max(np.abs(ref))+1e-9)*0.89
+          sf.write('inputs/voices/hriduan-clean-reference.wav',ref,sr)
+          print('SEGMENTS',json.dumps(chosen),flush=True)
+          print('CLEAN_REF_SECONDS',len(ref)/sr,flush=True)
+          def add(name,sample):
+              run([sys.executable,'src/add_voice.py','--name',name,'--sample',sample,'--consent','yes','--visibility','open'])
+          def remove(name):
+              run([sys.executable,'src/manage_voices.py','--action','remove','--voice',name])
+          def sim(name):
+              out=run([sys.executable,'src/check_similarity.py','--voice',name,'--against','hriduan-bn-spoken'])
+              vals=[float(x) for x in re.findall(r'similarity[^0-9]*([0-9]*\.[0-9]+)',out,re.I)]
+              if not vals: vals=[float(x) for x in re.findall(r'\b0\.[0-9]+\b',out)]
+              assert vals,out
+              return vals[-1]
+          # 3 spoken + baselines
+          _,vs=load_index()
+          if any(v['name']=='Hriduan_BN_spoken' for v in vs): remove('Hriduan_BN_spoken')
+          add('Hriduan_BN_spoken','inputs/voices/hriduan-bn-sample.wav')
+          voices=['Hriduan_BN','Hriduan_EN','Hriduan_HN']
+          baseline={v:sim(v) for v in voices}; print('BASELINE',baseline,flush=True)
+          # 4 rebuild BN, convert guides, rebuild EN/HN
+          remove('Hriduan_BN'); add('Hriduan_BN','inputs/voices/hriduan-clean-reference.wav')
+          engine='rvc' if glob.glob('voices/hriduan-bn/rvc/model.pth*') else 'openvoice'
+          print('CONVERT_ENGINE',engine,flush=True)
+          for guide,outname in [('guide-en-pack.wav','hriduan-en-sample-clean.wav'),('guide-hi-pack.wav','hriduan-hn-sample-clean.wav')]:
+              outdir=f"outputs-{outname}"; shutil.rmtree(outdir,ignore_errors=True)
+              run([sys.executable,'src/pipeline.py','--song',f'inputs/voices/{guide}','--voice','Hriduan_BN','--engine',engine,'--ambience','none','--pitch-shift','0','--quality','premium','--separation','auto','--out',outdir+'/'])
+              wavs=sorted(glob.glob(outdir+'/**/*.wav',recursive=True),key=lambda p:os.path.getmtime(p))
+              print('CONVERT_OUTPUTS',wavs,flush=True); assert wavs
+              shutil.copy(wavs[-1],f'inputs/voices/{outname}'); shutil.rmtree(outdir,ignore_errors=True)
+          remove('Hriduan_EN'); add('Hriduan_EN','inputs/voices/hriduan-en-sample-clean.wav')
+          remove('Hriduan_HN'); add('Hriduan_HN','inputs/voices/hriduan-hn-sample-clean.wav')
+          run([sys.executable,'src/manage_voices.py','--action','set-default','--voice','Hriduan_EN'])
+          scripts={'Hriduan_EN':'Welcome to SingCover. Every song you love can now be sung in a voice that feels personal, warm and truly your own.','Hriduan_HN':'सिंगकवर में आपका स्वागत है। अब आपका हर पसंदीदा गाना एक ऐसी आवाज़ में गाया जा सकता है जो आपकी अपनी लगे।','Hriduan_BN':'সিংকভারে স্বাগতম। এখন আপনার প্রিয় প্রতিটি গান গাওয়া যাবে এমন এক কণ্ঠে, যা শোনাবে একান্তই আপনার নিজের মতো।'}
+          for v in voices:
+              run([sys.executable,'src/manage_voices.py','--action','make-demo','--voice',v,'--demo-text',scripts[v],'--score-against','hriduan-bn-sample'])
+          rebuilt={v:sim(v) for v in voices}; print('REBUILT',rebuilt,flush=True)
+          _,vs=load_index(); by={v['name']:v for v in vs}
+          report={'segments':chosen,'clean_reference_seconds':round(len(ref)/sr,2),'convert_engine':engine,'original':orig,'voices':{}}
+          for v in voices:
+              prof=by[v]; demo=f"voices/{slug(v)}/demo.wav"
+              dur=round(sf.info(demo).duration,2) if os.path.exists(demo) else prof.get('demo_seconds')
+              keep=rebuilt[v]>baseline[v]
+              report['voices'][v]={'baseline_spoken_similarity':baseline[v],'rebuilt_spoken_similarity':rebuilt[v],'kept':keep,'rebuilt_demo_seconds':dur,'rebuilt_engine':prof.get('demo_engine') or prof.get('best_engine'),'rebuilt_profile':prof}
+              if not keep:
+                  shutil.rmtree(f'voices/{slug(v)}',ignore_errors=True)
+                  shutil.copytree(snap/'voices'/slug(v),f'voices/{slug(v)}')
+          # remove spoken, restore index entries for non-kept, force order/default
+          if any(v['name']=='Hriduan_BN_spoken' for v in vs):
+              try: remove('Hriduan_BN_spoken')
+              except SystemExit: pass
+          shutil.rmtree('voices/hriduan-bn-spoken',ignore_errors=True)
+          d,vs=load_index(); by={v['name']:v for v in vs}; origby={v['name']:v for v in orig}
+          final=[]
+          for v in ['Hriduan_BN','Hriduan_EN','Hriduan_HN']:
+              e=by[v] if report['voices'][v]['kept'] else json.loads(json.dumps(origby[v]))
+              e['default']=(v=='Hriduan_EN'); final.append(e)
+              report['voices'][v]['final_engine']=e.get('demo_engine') or e.get('best_engine')
+              report['voices'][v]['final_demo_seconds']=e.get('demo_seconds')
+          save_index(d,final)
+          Path('inputs/voices/clean-rebuild-report.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
+          print('REPORT',json.dumps(report,ensure_ascii=False),flush=True)
+          Path('.github/workflows/clean-rebuild-temp.yml').unlink(missing_ok=True)
+          PY
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A voices inputs/voices .github/workflows/clean-rebuild-temp.yml
+          git status --short
+          git commit -m "Clean-reference voice rebuild bakeoff" || echo "nothing to commit"
+          git push
