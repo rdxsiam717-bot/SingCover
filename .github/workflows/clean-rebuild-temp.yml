@@ -64,7 +64,7 @@ jobs:
           snap=Path('/tmp/snap'); shutil.rmtree(snap,ignore_errors=True); shutil.copytree('voices',snap/'voices')
           run(['ffmpeg','-y','-v','error','-i','inputs/voices/Du_Hate_Mutho_Vore.mp3','-ar','44100','-ac','2','/tmp/mix.wav'])
           from separate import separate_vocals
-          vocal=separate_vocals(Path('/tmp/mix.wav'),Path('/tmp/sep'),quality='premium')
+          Path('/tmp/sep').mkdir(parents=True,exist_ok=True); vocal=separate_vocals(Path('/tmp/mix.wav'),Path('/tmp/sep'),quality='premium')
           print('ISOLATED',vocal,flush=True)
           shutil.copy(vocal,'inputs/voices/hriduan-isolated-vocal.wav')
           import librosa, numpy as np, soundfile as sf
