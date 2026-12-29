@@ -194,7 +194,7 @@ def _openvoice(vocal: Path, reference: Path, work: Path, pitch_shift: int) -> Pa
     return _place(parts, spans, total, work)
 
 
-def median_f0(path: Path) -> float:
+def _yin_median_f0(path: Path) -> float:
     """Median fundamental frequency (Hz) of voiced frames; 0 if none."""
     try:
         import librosa
@@ -208,6 +208,8 @@ def median_f0(path: Path) -> float:
         return 0.0
 
 
+def _autocorr_median_f0(path): import librosa, numpy as np; y, sr = librosa.load(str(path), sr=22050, mono=True); fr = librosa.util.frame(y, frame_length=2048, hop_length=512).T; rms = np.sqrt(np.mean(fr ** 2, axis=1)); fr = fr[rms > max(0.01, float(np.median(rms)) * 0.5)]; fr = fr if len(fr) else np.zeros((1, 2048)); spec = np.fft.rfft(fr * np.hanning(2048), n=4096, axis=1); ac = np.fft.irfft(spec * np.conj(spec), axis=1)[:, :2048]; ac = ac / (ac[:, [0]] + 1e-9); lo, hi = int(sr / 400), int(sr / 60); lags = lo + np.argmax(ac[:, lo:hi], axis=1); clarity = np.max(ac[:, lo:hi], axis=1); f0 = sr / lags[clarity > 0.35]; return float(np.median(f0)) if len(f0) >= 5 else 0.0
+def median_f0(path: Path) -> float: return _autocorr_median_f0(path) or _yin_median_f0(path)
 def _pitch_match(converted: Path, source: Path, work: Path, target_f0_hz=None) -> Path:
     """Shift converted audio back to the source performance's pitch register.
 
