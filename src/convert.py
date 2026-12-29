@@ -340,7 +340,7 @@ def convert_voice(vocal: Path, voice_dir: Path, profile: dict, work: Path,
                 print(f"Engine fallback: {eng} succeeded after {fallbacks}", flush=True)
             if os.environ.get("PITCH_MATCH", "1") == "1":
                 try:
-                    out = _pitch_match(out, vocal, work, target_f0_hz=float(os.environ.get("SPEECH_TARGET_F0_HZ", "197")) if speech_register else None)
+                    out = _pitch_match(out, vocal, work, target_f0_hz=float(os.environ.get("SPEECH_TARGET_F0_HZ", "142")) if speech_register else None)
                 except Exception as e:  # noqa: BLE001
                     print(f"Pitch match skipped: {e}", flush=True)
             return out, eng, fallbacks
