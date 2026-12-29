@@ -85,7 +85,7 @@ def _bakeoff(guide_wav, prepared, profile, work, args):
                 continue
             _prepared = rvc_prepared if eng == "rvc" else prepared
             out, used, fb = convert_voice(guide_wav, _prepared, profile, work,
-                                          engine=eng, pitch_shift=0, quality="preview")
+                                          engine=eng, pitch_shift=0, quality="preview", speech_register=True)
             if used != eng:
                 print(f"bakeoff: {eng} candidate skipped - engine fell back to {used} (fallbacks: {fb}); not scoring a fallback under the {eng} label", flush=True)
                 continue
@@ -158,10 +158,10 @@ def main():
         converted, engine_used = _bakeoff(guide_wav, prepared, profile, work, args)
     else:
         converted, engine_used, fallbacks = convert_voice(
-            guide_wav, prepared, profile, work, engine=args.engine, pitch_shift=0, quality="premium")
+            guide_wav, prepared, profile, work, engine=args.engine, pitch_shift=0, quality="premium", speech_register=True)
         print(f"Demo converted with {engine_used} (fallbacks: {fallbacks})", flush=True)
 
-    demo = voice_dir / "demo.mp3"
+    from convert import median_f0 as _mf0; import math as _math; _before = _mf0(converted); _target = float(os.environ.get("SPEECH_TARGET_F0_HZ", "197")); _semis = max(-8.0, min(2.0, 12 * _math.log2(_target / _before))) if _before else 0.0; _applied = _semis if abs(_semis) >= 0.25 else 0.0; _shifted = work / "demo_pitch_corrected.wav"; run(["ffmpeg", "-y", "-i", str(converted), "-af", f"rubberband=pitch={2 ** (_applied / 12):.5f}", str(_shifted)]) if _applied else None; converted = _shifted if _applied else converted; _after = _mf0(converted); profile["demo_f0_before_hz"] = round(_before, 1); profile["demo_pitch_shift_semitones"] = round(_applied, 2); profile["demo_f0_hz"] = round(_after, 1); profile["demo_target_f0_hz"] = _target; print(f"Demo pitch correction: before {_before:.1f}Hz shift {_applied:+.2f} semitones after {_after:.1f}Hz (target {_target:.0f}Hz, clamp -8..+2)", flush=True); demo = voice_dir / "demo.mp3"
     # Land inside 10-15 s: pad short takes with silence, trim long ones.
     probe = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
