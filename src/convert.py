@@ -208,25 +208,25 @@ def median_f0(path: Path) -> float:
         return 0.0
 
 
-def _pitch_match(converted: Path, source: Path, work: Path) -> Path:
+def _pitch_match(converted: Path, source: Path, work: Path, target_f0_hz=None) -> Path:
     """Shift converted audio back to the source performance's pitch register.
 
     Tone transfer from a singing reference pulls speech pitch upward; this
     restores the natural speaking register while keeping the timbre.
     """
     import math
-    src_f0 = median_f0(source)
+    src_f0 = float(target_f0_hz) if target_f0_hz else median_f0(source)
     conv_f0 = raw_conv_f0 = median_f0(converted)
     if not src_f0 or not conv_f0:
         return converted
-    while conv_f0 > src_f0 * 1.8:
+    while not target_f0_hz and conv_f0 > src_f0 * 1.8:
         conv_f0 /= 2.0
-    while conv_f0 < src_f0 / 1.8:
+    while not target_f0_hz and conv_f0 < src_f0 / 1.8:
         conv_f0 *= 2.0
     semis = 12 * math.log2(src_f0 / conv_f0)
-    semis = max(-12.0, min(12.0, semis)); floor_semis = 12 * math.log2(150.0 / raw_conv_f0); semis = max(semis, floor_semis) if raw_conv_f0 * (2 ** (semis / 12)) < 150.0 else semis; final_f0 = raw_conv_f0 * (2 ** (semis / 12))  # 150 Hz speech floor: never pitch-collapse (round 3 Hindi hit ~106 Hz)
-    print(f"Pitch match: source F0 {src_f0:.1f} Hz, converted F0 {raw_conv_f0:.1f} Hz (register-normalised {conv_f0:.1f} Hz), shift applied {semis:+.2f} semitones, final F0 {final_f0:.1f} Hz (floor 150 Hz)", flush=True)
-    if abs(semis) < 0.5 and raw_conv_f0 >= 150.0:
+    semis = max(-8.0, min(2.0, semis)) if target_f0_hz else max(-12.0, min(12.0, semis)); floor_semis = 12 * math.log2(150.0 / raw_conv_f0); semis = semis if target_f0_hz else (max(semis, floor_semis) if raw_conv_f0 * (2 ** (semis / 12)) < 150.0 else semis); final_f0 = raw_conv_f0 * (2 ** (semis / 12))  # 150 Hz speech floor: never pitch-collapse (round 3 Hindi hit ~106 Hz)
+    print(f"Pitch {'register (speech target)' if target_f0_hz else 'match'}: {'target' if target_f0_hz else 'source'} F0 {src_f0:.1f} Hz, converted F0 {raw_conv_f0:.1f} Hz (register-normalised {conv_f0:.1f} Hz), shift applied {semis:+.2f} semitones, final F0 {final_f0:.1f} Hz (floor 150 Hz)", flush=True)
+    if abs(semis) < (0.25 if target_f0_hz else 0.5) and (target_f0_hz or raw_conv_f0 >= 150.0): print(f"Pitch register: before {raw_conv_f0:.1f}Hz shift +0.00 semitones after {raw_conv_f0:.1f}Hz", flush=True) if target_f0_hz else None
         return converted
     out = work / "converted_pitchmatched.wav"
     _run(["ffmpeg", "-y", "-v", "error", "-i", str(converted),
@@ -313,7 +313,7 @@ def _try_engine(engine, vocal, voice_dir, work, pitch_shift, quality):
 
 
 def convert_voice(vocal: Path, voice_dir: Path, profile: dict, work: Path,
-                  engine: str = "auto", pitch_shift: int = 0, quality: str = "premium"):
+                  engine: str = "auto", pitch_shift: int = 0, quality: str = "premium", speech_register: bool = False):
     """Convert with the chosen engine; fall back through the chain on failure.
 
     Returns (output_path, engine_used, fallbacks) where fallbacks lists
@@ -338,7 +338,7 @@ def convert_voice(vocal: Path, voice_dir: Path, profile: dict, work: Path,
                 print(f"Engine fallback: {eng} succeeded after {fallbacks}", flush=True)
             if os.environ.get("PITCH_MATCH", "1") == "1":
                 try:
-                    out = _pitch_match(out, vocal, work)
+                    out = _pitch_match(out, vocal, work, target_f0_hz=float(os.environ.get("SPEECH_TARGET_F0_HZ", "197")) if speech_register else None)
                 except Exception as e:  # noqa: BLE001
                     print(f"Pitch match skipped: {e}", flush=True)
             return out, eng, fallbacks
