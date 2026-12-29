@@ -226,8 +226,7 @@ def _pitch_match(converted: Path, source: Path, work: Path, target_f0_hz=None) -
     semis = 12 * math.log2(src_f0 / conv_f0)
     semis = max(-8.0, min(2.0, semis)) if target_f0_hz else max(-12.0, min(12.0, semis)); floor_semis = 12 * math.log2(150.0 / raw_conv_f0); semis = semis if target_f0_hz else (max(semis, floor_semis) if raw_conv_f0 * (2 ** (semis / 12)) < 150.0 else semis); final_f0 = raw_conv_f0 * (2 ** (semis / 12))  # 150 Hz speech floor: never pitch-collapse (round 3 Hindi hit ~106 Hz)
     print(f"Pitch {'register (speech target)' if target_f0_hz else 'match'}: {'target' if target_f0_hz else 'source'} F0 {src_f0:.1f} Hz, converted F0 {raw_conv_f0:.1f} Hz (register-normalised {conv_f0:.1f} Hz), shift applied {semis:+.2f} semitones, final F0 {final_f0:.1f} Hz (floor 150 Hz)", flush=True)
-    if abs(semis) < (0.25 if target_f0_hz else 0.5) and (target_f0_hz or raw_conv_f0 >= 150.0): print(f"Pitch register: before {raw_conv_f0:.1f}Hz shift +0.00 semitones after {raw_conv_f0:.1f}Hz", flush=True) if target_f0_hz else None
-        return converted
+    if abs(semis) < (0.25 if target_f0_hz else 0.5) and (target_f0_hz or raw_conv_f0 >= 150.0): print(f"Pitch register: before {raw_conv_f0:.1f}Hz shift +0.00 semitones after {raw_conv_f0:.1f}Hz", flush=True) if target_f0_hz else None; return converted
     out = work / "converted_pitchmatched.wav"
     _run(["ffmpeg", "-y", "-v", "error", "-i", str(converted),
           "-af", f"rubberband=pitch={2 ** (semis / 12):.5f}", str(out)])
