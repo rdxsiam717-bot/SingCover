@@ -19,10 +19,10 @@
     "demo_language": "bn",
     "best_engine": "openvoice",
     "demo_similarity": 0.6568,
-    "demo_f0_hz": 197.2,
-    "demo_f0_before_hz": 208.9,
-    "demo_pitch_shift_semitones": -1.02,
-    "demo_target_f0_hz": 197.0
+    "demo_f0_hz": 138.6,
+    "demo_f0_before_hz": 210.1,
+    "demo_pitch_shift_semitones": -6.79,
+    "demo_target_f0_hz": 142.0
   },
   {
     "name": "Hriduan_EN",
