@@ -17,6 +17,9 @@
   "demo_text": "Welcome to SingCover. Every song you love can now be sung in a voice that feels personal, warm and truly your own.",
   "demo_language": "en",
   "best_engine": "openvoice",
-  "demo_similarity": 0.7021,
-  "demo_f0_hz": 244.4
+  "demo_similarity": 0.745,
+  "demo_f0_hz": 254.7,
+  "demo_f0_before_hz": 295.5,
+  "demo_pitch_shift_semitones": -7.02,
+  "demo_target_f0_hz": 197.0
 }

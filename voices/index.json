@@ -15,7 +15,7 @@
     "default": false,
     "demo": true,
     "demo_seconds": 11.0,
-    "demo_text": "সিংকভারে স্বাগতম। এখন আপনার প্রিয় প্রতিটি গান গাওয়া যাবে এমন এক কণ্ঠে, যা শোনাবে একান্তই আপনার নিজের মতো।",
+    "demo_text": "\u09b8\u09bf\u0982\u0995\u09ad\u09be\u09b0\u09c7 \u09b8\u09cd\u09ac\u09be\u0997\u09a4\u09ae\u0964 \u098f\u0996\u09a8 \u0986\u09aa\u09a8\u09be\u09b0 \u09aa\u09cd\u09b0\u09bf\u09af\u09bc \u09aa\u09cd\u09b0\u09a4\u09bf\u099f\u09bf \u0997\u09be\u09a8 \u0997\u09be\u0993\u09af\u09bc\u09be \u09af\u09be\u09ac\u09c7 \u098f\u09ae\u09a8 \u098f\u0995 \u0995\u09a3\u09cd\u09a0\u09c7, \u09af\u09be \u09b6\u09cb\u09a8\u09be\u09ac\u09c7 \u098f\u0995\u09be\u09a8\u09cd\u09a4\u0987 \u0986\u09aa\u09a8\u09be\u09b0 \u09a8\u09bf\u099c\u09c7\u09b0 \u09ae\u09a4\u09cb\u0964",
     "demo_language": "bn",
     "best_engine": "openvoice",
     "demo_similarity": 0.7092,
@@ -40,8 +40,11 @@
     "demo_text": "Welcome to SingCover. Every song you love can now be sung in a voice that feels personal, warm and truly your own.",
     "demo_language": "en",
     "best_engine": "openvoice",
-    "demo_similarity": 0.7021,
-    "demo_f0_hz": 244.4
+    "demo_similarity": 0.745,
+    "demo_f0_hz": 254.7,
+    "demo_f0_before_hz": 295.5,
+    "demo_pitch_shift_semitones": -7.02,
+    "demo_target_f0_hz": 197.0
   },
   {
     "name": "Hriduan_HN",
@@ -59,7 +62,7 @@
     "default": false,
     "demo": true,
     "demo_seconds": 14.2,
-    "demo_text": "सिंगकवर में आपका स्वागत है। अब आपका हर पसंदीदा गाना एक ऐसी आवाज़ में गाया जा सकता है जो आपकी अपनी लगे।",
+    "demo_text": "\u0938\u093f\u0902\u0917\u0915\u0935\u0930 \u092e\u0947\u0902 \u0906\u092a\u0915\u093e \u0938\u094d\u0935\u093e\u0917\u0924 \u0939\u0948\u0964 \u0905\u092c \u0906\u092a\u0915\u093e \u0939\u0930 \u092a\u0938\u0902\u0926\u0940\u0926\u093e \u0917\u093e\u0928\u093e \u090f\u0915 \u0910\u0938\u0940 \u0906\u0935\u093e\u091c\u093c \u092e\u0947\u0902 \u0917\u093e\u092f\u093e \u091c\u093e \u0938\u0915\u0924\u093e \u0939\u0948 \u091c\u094b \u0906\u092a\u0915\u0940 \u0905\u092a\u0928\u0940 \u0932\u0917\u0947\u0964",
     "demo_language": "hi",
     "best_engine": "openvoice",
     "demo_similarity": 0.8486,
