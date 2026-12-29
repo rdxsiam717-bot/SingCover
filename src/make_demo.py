@@ -45,25 +45,25 @@ def run(cmd):
 
 
 def premium_polish(src):
-        # Premium clarity: 70 Hz high-pass, +2 dB presence shelf at 4 kHz
-        # (3-5 kHz), de-ess if available, compression ratio 2.5 threshold
-        # -18 dB (0.126), loudnorm -14 LUFS TP -1.5, 48 kHz. Guarded:
-        # without de-esser same chain runs; failure returns unpolished.
-        src = Path(src)
-        out = src.with_name(src.stem + "_polished.wav")
-        base = ("highpass=f=70,treble=g=2:f=4000:width_type=o:width=1,"
-                "{deess}acompressor=threshold=0.126:ratio=2.5:attack=20:release=250,"
-                "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000")
-        for chain in (base.format(deess="deesser=i=0.4,"), base.format(deess="")):
-            try:
-                run(["ffmpeg", "-y", "-i", src, "-af", chain, "-ar", "48000", out])
-                if out.exists() and out.stat().st_size > 0:
-                    print(f"premium polish applied: {chain}", flush=True)
-                    return out
-            except Exception as e:
-                print(f"premium polish chain failed ({e}); trying fallback", flush=True)
-        print("premium polish unavailable; using unpolished demo", flush=True)
-        return src
+            # Premium clarity: 70 Hz high-pass, +2 dB presence shelf at 4 kHz
+            # (3-5 kHz), de-ess if available, compression ratio 2.5 threshold
+            # -18 dB (0.126), loudnorm -14 LUFS TP -1.5, 48 kHz. Guarded:
+            # without de-esser same chain runs; failure returns unpolished.
+            src = Path(src)
+            out = src.with_name(src.stem + "_polished.wav")
+            base = ("highpass=f=70,treble=g=2:f=4000:width_type=o:width=1,"
+                    "{deess}acompressor=threshold=0.126:ratio=2.5:attack=20:release=250,"
+                    "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000")
+            for chain in (base.format(deess="deesser=i=0.4,"), base.format(deess="")):
+                try:
+                    run(["ffmpeg", "-y", "-i", src, "-af", chain, "-ar", "48000", out])
+                    if out.exists() and out.stat().st_size > 0:
+                        print(f"premium polish applied: {chain}", flush=True)
+                        return out
+                except Exception as e:
+                    print(f"premium polish chain failed ({e}); trying fallback", flush=True)
+            print("premium polish unavailable; using unpolished demo", flush=True)
+            return src
 
 
 def demo_probe(demo, mf0):
@@ -226,8 +226,8 @@ def main():
     run(["ffmpeg", "-y", "-v", "error", "-i", str(converted),
          "-af", f"loudnorm=I=-14:TP=-1.5:LRA=11,apad,atrim=0:{target:.2f}",
          "-codec:a", "libmp3lame", "-ar", "48000", "-b:a", "192k", str(demo)])
-profile.update(demo_probe(demo, _mf0))
-profile["demo"] = True
+    profile.update(demo_probe(demo, _mf0))
+    profile["demo"] = True
     profile["demo_seconds"] = round(target, 1)
     profile["demo_text"] = text
     profile["demo_language"] = args.language
