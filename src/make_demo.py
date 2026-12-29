@@ -45,26 +45,25 @@ def run(cmd):
 
 
 def premium_polish(src):
-    # Premium clarity: 70 Hz high-pass, +2 dB presence shelf at 4 kHz
-    # (3-5 kHz band), de-ess dynamic cut if ffmpeg provides it, light
-    # compression ratio 2.5 threshold -18 dB (0.126 linear), loudnorm
-    # -14 LUFS true-peak -1.5, 48 kHz. Guarded: without de-esser the
-    # same chain runs; any other failure returns unpolished input.
-    src = Path(src)
-    out = src.with_name(src.stem + "_polished.wav")
-    base = ("highpass=f=70,treble=g=2:f=4000:width_type=o:width=1,"
-            "{deess}acompressor=threshold=0.126:ratio=2.5:attack=20:release=250,"
-            "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000")
-    for chain in (base.format(deess="deesser=i=0.4,"), base.format(deess="")):
-        try:
-            run(["ffmpeg", "-y", "-i", src, "-af", chain, "-ar", "48000", out])
-            if out.exists() and out.stat().st_size > 0:
-                print(f"premium polish applied: {chain}", flush=True)
-                return out
-        except Exception as e:
-            print(f"premium polish chain failed ({e}); trying fallback", flush=True)
-    print("premium polish unavailable; using unpolished demo", flush=True)
-    return src
+        # Premium clarity: 70 Hz high-pass, +2 dB presence shelf at 4 kHz
+        # (3-5 kHz), de-ess if available, compression ratio 2.5 threshold
+        # -18 dB (0.126), loudnorm -14 LUFS TP -1.5, 48 kHz. Guarded:
+        # without de-esser same chain runs; failure returns unpolished.
+        src = Path(src)
+        out = src.with_name(src.stem + "_polished.wav")
+        base = ("highpass=f=70,treble=g=2:f=4000:width_type=o:width=1,"
+                "{deess}acompressor=threshold=0.126:ratio=2.5:attack=20:release=250,"
+                "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000")
+        for chain in (base.format(deess="deesser=i=0.4,"), base.format(deess="")):
+            try:
+                run(["ffmpeg", "-y", "-i", src, "-af", chain, "-ar", "48000", out])
+                if out.exists() and out.stat().st_size > 0:
+                    print(f"premium polish applied: {chain}", flush=True)
+                    return out
+            except Exception as e:
+                print(f"premium polish chain failed ({e}); trying fallback", flush=True)
+        print("premium polish unavailable; using unpolished demo", flush=True)
+        return src
 
 
 async def synth_guide(text: str, language: str, out_mp3: Path):
