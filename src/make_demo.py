@@ -44,6 +44,29 @@ def run(cmd):
     subprocess.run([str(c) for c in cmd], check=True)
 
 
+def premium_polish(src):
+    # Premium clarity: 70 Hz high-pass, +2 dB presence shelf at 4 kHz
+    # (3-5 kHz band), de-ess dynamic cut if ffmpeg provides it, light
+    # compression ratio 2.5 threshold -18 dB (0.126 linear), loudnorm
+    # -14 LUFS true-peak -1.5, 48 kHz. Guarded: without de-esser the
+    # same chain runs; any other failure returns unpolished input.
+    src = Path(src)
+    out = src.with_name(src.stem + "_polished.wav")
+    base = ("highpass=f=70,treble=g=2:f=4000:width_type=o:width=1,"
+            "{deess}acompressor=threshold=0.126:ratio=2.5:attack=20:release=250,"
+            "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000")
+    for chain in (base.format(deess="deesser=i=0.4,"), base.format(deess="")):
+        try:
+            run(["ffmpeg", "-y", "-i", src, "-af", chain, "-ar", "48000", out])
+            if out.exists() and out.stat().st_size > 0:
+                print(f"premium polish applied: {chain}", flush=True)
+                return out
+        except Exception as e:
+            print(f"premium polish chain failed ({e}); trying fallback", flush=True)
+    print("premium polish unavailable; using unpolished demo", flush=True)
+    return src
+
+
 async def synth_guide(text: str, language: str, out_mp3: Path):
     import edge_tts
     comm = edge_tts.Communicate(text, GUIDE_VOICES[language], rate=os.environ.get("GUIDE_RATE", "-22%"))
@@ -165,16 +188,41 @@ def main():
     _i = 0; _applied = 1.0
     while _i < 3 and _applied and not (130 <= _after <= 155 and _i): _i += 1; _before = _mf0(converted); _semis = max(-8.0, min(2.0, 12 * _math.log2(_target / _before))) if _before else 0.0; _applied = _semis if abs(_semis) >= 0.25 else 0.0; _shifted = work / f"demo_pitch_corrected_{_i}.wav"; run(["ffmpeg", "-y", "-i", str(converted), "-af", f"rubberband=pitch={2 ** (_applied / 12):.5f}", str(_shifted)]) if _applied else None; converted = _shifted if _applied else converted; _total += _applied; _after = _mf0(converted); print(f"Demo pitch correction pass {_i}: before {_before:.1f}Hz shift {_applied:+.2f} semitones after {_after:.1f}Hz (target {_target:.0f}Hz, clamp -8..+2)", flush=True)
     profile["demo_f0_before_hz"] = round(_first, 1); profile["demo_pitch_shift_semitones"] = round(_total, 2); profile["demo_f0_hz"] = round(_after, 1); profile["demo_target_f0_hz"] = _target; print(f"Demo pitch correction: before {_first:.1f}Hz shift {_total:+.2f} semitones after {_after:.1f}Hz (target {_target:.0f}Hz)", flush=True); demo = voice_dir / "demo.mp3"
-    # Land inside 10-15 s: pad short takes with silence, trim long ones.
+    converted = premium_polish(converted)
+# Land inside 10-15 s: pad short takes with silence, trim long ones.
     probe = subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
          "-of", "csv=p=0", str(converted)], capture_output=True, text=True)
     dur = float(probe.stdout.strip() or 0)
     target = min(max(dur, 11.0), 14.5)
     run(["ffmpeg", "-y", "-v", "error", "-i", str(converted),
-         "-af", f"loudnorm=I=-16:TP=-1.5:LRA=11,apad,atrim=0:{target:.2f}",
-         "-codec:a", "libmp3lame", "-b:a", "128k", str(demo)])
-    profile["demo"] = True
+         "-af", f"loudnorm=I=-14:TP=-1.5:LRA=11,apad,atrim=0:{target:.2f}",
+         "-codec:a", "libmp3lame", "-ar", "48000", "-b:a", "192k", str(demo)])
+    try:
+    _f0_after = _mf0(demo)
+    if _f0_after:
+        profile["demo_f0_hz"] = round(_f0_after, 1)
+    print(f"Demo F0 after premium polish: {_f0_after:.1f}Hz", flush=True)
+except Exception as e:
+    print(f"Demo F0 probe unavailable: {e}", flush=True)
+try:
+    _probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=sample_rate,bit_rate:format=duration,bit_rate", "-of", "json", str(demo)], capture_output=True, text=True)
+    print(f"Demo encode probe: {_probe.stdout.strip()}", flush=True)
+    _pj = json.loads(_probe.stdout or "{}"); _st = (_pj.get("streams") or [{}])[0]
+    if _st.get("bit_rate"):
+        profile["demo_bitrate_kbps"] = round(int(_st["bit_rate"]) / 1000)
+    if _st.get("sample_rate"):
+        profile["demo_sample_rate"] = int(_st["sample_rate"])
+except Exception as e:
+    print(f"Demo encode probe unavailable: {e}", flush=True)
+try:
+    _loud = subprocess.run(["ffmpeg", "-i", str(demo), "-af", "loudnorm=print_format=json", "-f", "null", "-"], capture_output=True, text=True)
+    _lufs = float(json.loads(_loud.stderr[_loud.stderr.rfind("{"):])["input_i"])
+    profile["demo_lufs"] = round(_lufs, 1)
+    print(f"Demo loudness after premium polish: {_lufs:.1f} LUFS", flush=True)
+except Exception as e:
+    print(f"Demo loudness probe unavailable: {e}", flush=True)
+profile["demo"] = True
     profile["demo_seconds"] = round(target, 1)
     profile["demo_text"] = text
     profile["demo_language"] = args.language
