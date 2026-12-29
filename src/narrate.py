@@ -308,7 +308,7 @@ def main():
                 guide = build_guide(lines, args.language, work)
                 converted, conv_used, conv_fb = convert_voice(
                     guide, prepared_voice, profile, work,
-                    engine=conv_engine, quality=args.quality)
+                    engine=conv_engine, quality=args.quality, speech_register=True)
                 engine_fallbacks += conv_fb
                 eng = f"studio:{conv_used}"
             engine_used = eng
